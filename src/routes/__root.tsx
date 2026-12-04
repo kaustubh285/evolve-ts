@@ -72,16 +72,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     // mantineHtmlProps + ColorSchemeScript: Mantine sets
     // data-mantine-color-scheme on <html> before first paint (no flash).
+    // "auto" = follow the device; a choice made in the account menu is kept in
+    // localStorage and wins over it (the script reads it before paint too).
     <html lang="en" {...mantineHtmlProps}>
       <head>
-        <ColorSchemeScript defaultColorScheme="light" />
+        <ColorSchemeScript defaultColorScheme="auto" />
         <HeadContent />
       </head>
       <body className="">
         <MantineProvider
           theme={theme}
           cssVariablesResolver={cssVariablesResolver}
-          defaultColorScheme="light"
+          defaultColorScheme="auto"
         >
           {children}
         </MantineProvider>
