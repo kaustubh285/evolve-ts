@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Alert,
   Card,
   Group,
   Modal,
@@ -11,7 +12,7 @@ import {
 import { Calendar } from "@mantine/dates";
 import { useDisclosure } from "@mantine/hooks";
 import { createFileRoute, linkOptions } from "@tanstack/react-router";
-import { Calendar1Icon } from "lucide-react";
+import { Calendar1Icon, CalendarX2 } from "lucide-react";
 import { CheckInCompact } from "#/components/check-in/check-in-compact";
 import { LinkButton } from "#/components/links";
 import { PageWrapper } from "#/components/page-wrapper";
@@ -57,6 +58,11 @@ function RouteComponent() {
   // Days in the visible range that have a check-in (today lives outside `recent`).
   const checkedIn = new Set(recent.map((c) => c.date));
   if (todayCheckIn) checkedIn.add(todayCheckIn.date);
+  // Past days in the visible week with no check-in, newest first (like the list).
+  // Today isn't "missing" yet — it has its own box above.
+  const missing = Array.from({ length: RANGE_DAYS }, (_, i) =>
+    addDays(from, RANGE_DAYS - 1 - i),
+  ).filter((d) => d < today && !checkedIn.has(d));
   const [calOpened, { open: calOpen, close: calClose }] = useDisclosure(false);
   return (
     <PageWrapper
@@ -135,6 +141,30 @@ function RouteComponent() {
             }
           />
         </Group>
+        {missing.length > 0 && (
+          <Alert
+            color="orange"
+            variant="light"
+            radius="md"
+            icon={<CalendarX2 size={20} />}
+            title={`${missing.length} ${missing.length === 1 ? "day" : "days"} without a check-in`}
+          >
+            <Group gap="xs" mt={4}>
+              {missing.map((date) => (
+                <LinkButton
+                  key={date}
+                  to="/check-in/$date"
+                  params={{ date }}
+                  size="xs"
+                  variant="white"
+                  color="orange"
+                >
+                  {formatIso(date)}
+                </LinkButton>
+              ))}
+            </Group>
+          </Alert>
+        )}
         {recent.length > 0 ? (
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="md">
             {recent.map((checkIn) => (
