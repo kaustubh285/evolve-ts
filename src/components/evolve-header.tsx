@@ -2,6 +2,7 @@ import { Group, Title } from "@mantine/core";
 import { useMatchRoute } from "@tanstack/react-router";
 import { LinkAnchor } from "./links";
 import { NAV_ITEMS } from "./nav-items";
+import { UserMenu } from "./user-menu";
 
 export function EvolveHeader() {
   const matchRoute = useMatchRoute();
@@ -14,23 +15,29 @@ export function EvolveHeader() {
         </Title>
       </LinkAnchor>
 
-      <Group component="nav" gap="lg" visibleFrom="sm">
-        {NAV_ITEMS.map((item) => {
-          // fuzzy: /check-in/2026-11-12 still highlights "Check-in". Home must be exact.
-          const active = !!matchRoute({ to: item.to, fuzzy: item.to !== "/" });
-          return (
-            <LinkAnchor
-              key={item.to}
-              to={item.to}
-              underline="never"
-              fw={active ? 600 : 500}
-              c={active ? undefined : "dimmed"}
-              aria-current={active ? "page" : undefined}
-            >
-              {item.label}
-            </LinkAnchor>
-          );
-        })}
+      <Group gap="lg" wrap="nowrap">
+        <Group component="nav" gap="lg" visibleFrom="sm">
+          {NAV_ITEMS.map((item) => {
+            // fuzzy: /check-in/2026-11-12 still highlights "Check-in". Home must be exact.
+            const active = !!matchRoute({
+              to: item.to,
+              fuzzy: item.to !== "/",
+            });
+            return (
+              <LinkAnchor
+                key={item.to}
+                to={item.to}
+                underline="never"
+                fw={active ? 600 : 500}
+                c={active ? undefined : "dimmed"}
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </LinkAnchor>
+            );
+          })}
+        </Group>
+        <UserMenu />
       </Group>
     </Group>
   );

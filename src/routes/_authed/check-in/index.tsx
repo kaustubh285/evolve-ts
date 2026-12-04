@@ -156,7 +156,7 @@ function RouteComponent() {
                   to="/check-in/$date"
                   params={{ date }}
                   size="xs"
-                  variant="white"
+                  variant="outline"
                   color="orange"
                 >
                   {formatIso(date)}
