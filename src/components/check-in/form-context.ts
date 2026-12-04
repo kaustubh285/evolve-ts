@@ -16,6 +16,7 @@ export type CheckInFormValues = {
   proteinAtLunch: boolean;
   proteinAtDinner: boolean;
   steps: number | string;
+  bodyWeightKg: number | string;
   notes: string;
 };
 
@@ -32,6 +33,7 @@ export function toFormValues(
     proteinAtLunch: row?.proteinAtLunch ?? false,
     proteinAtDinner: row?.proteinAtDinner ?? false,
     steps: row?.steps ?? "",
+    bodyWeightKg: row?.bodyWeightKg ?? "",
     notes: row?.notes ?? "",
   };
 }
@@ -53,7 +55,7 @@ export function toServerValues(
   date: string,
   timeZone: string,
 ): CheckInInput {
-  const { sleepStart, sleepEnd, steps } = values;
+  const { sleepStart, sleepEnd, steps, bodyWeightKg } = values;
   return {
     date,
     sleepStart: sleepStart
@@ -70,6 +72,7 @@ export function toServerValues(
     proteinAtLunch: values.proteinAtLunch,
     proteinAtDinner: values.proteinAtDinner,
     steps: typeof steps === "number" ? steps : null,
+    bodyWeightKg: typeof bodyWeightKg === "number" ? bodyWeightKg : null,
     notes: values.notes,
   };
 }

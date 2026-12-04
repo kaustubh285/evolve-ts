@@ -1,0 +1,2 @@
+ALTER TABLE "check_in" ADD COLUMN "body_weight_kg" numeric(5, 2);--> statement-breakpoint
+ALTER TABLE "check_in" ADD CONSTRAINT "check_in_body_weight_range" CHECK ("check_in"."body_weight_kg" between 20 and 400);

@@ -1,5 +1,12 @@
 import { Badge, Group, Stack, Text, VisuallyHidden } from "@mantine/core";
-import { Beef, Dumbbell, Footprints, HeartPulse, Moon } from "lucide-react";
+import {
+  Beef,
+  Dumbbell,
+  Footprints,
+  HeartPulse,
+  Moon,
+  Scale,
+} from "lucide-react";
 import type { HealthEventRow } from "#/components/health/health-event-compact";
 import { severityBand } from "#/components/health/severity-picker";
 import { LinkCard } from "#/components/links";
@@ -115,6 +122,10 @@ export function CheckInCompact({
           <Stat icon={<Footprints size={16} />}>
             {checkIn.steps != null ? formatThousands(checkIn.steps) : "–"}
           </Stat>
+          {/* Not logged every day, so only shown when there is one. */}
+          {checkIn.bodyWeightKg != null && (
+            <Stat icon={<Scale size={16} />}>{checkIn.bodyWeightKg} kg</Stat>
+          )}
         </Group>
 
         <DayEntriesLine

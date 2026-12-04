@@ -33,6 +33,7 @@ export const checkIn = pgTable(
     waterIntake: numeric({ precision: 6, scale: 2, mode: "number" }),
 
     steps: integer(),
+    bodyWeightKg: numeric({ precision: 5, scale: 2, mode: "number" }), // 72.4
     notes: text(),
   },
   (t) => [
@@ -46,6 +47,10 @@ export const checkIn = pgTable(
     ),
     check("check_in_sleep_order", sql`${t.sleepEnd} > ${t.sleepStart}`),
     check("check_in_steps_positive", sql`${t.steps} >= 0`),
+    check(
+      "check_in_body_weight_range",
+      sql`${t.bodyWeightKg} between 20 and 400`,
+    ),
   ],
 );
 
