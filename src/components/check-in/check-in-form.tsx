@@ -2,7 +2,7 @@ import { Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormSection } from "#/components/form-section";
 import type { HealthEventRow } from "#/components/health/health-event-compact";
 import { HealthEventDetail } from "#/components/health/health-event-detail";
@@ -67,6 +67,19 @@ export function CheckInForm({
 		onValuesChange: () =>
 			setSave((s) => (s.kind === "saved" ? { kind: "idle" } : s)),
 	});
+
+	// The check-in can change while this form is open (quick entry, another tab).
+	// Take the fresh values unless you're mid-edit — otherwise the next save,
+	// which sends the whole row, would quietly undo that change.
+	const loadedAt = checkIn?.updatedAt.getTime();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run only when the saved row changes
+	useEffect(() => {
+		if (form.isDirty()) return;
+		const fresh = toFormValues(checkIn, timeZone);
+		if (JSON.stringify(fresh) === JSON.stringify(form.getValues())) return; // our own save
+		form.setValues(fresh);
+		form.resetDirty(fresh);
+	}, [loadedAt]);
 
 	/** Validates and saves. Resolves true when the check-in is safely stored. */
 	async function handleSubmit(values: CheckInFormValues): Promise<boolean> {
