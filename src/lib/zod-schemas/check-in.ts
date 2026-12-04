@@ -21,6 +21,7 @@ export const checkInInput = z
     proteinAtDinner: z.boolean().nullable(),
 
     steps: optionalInt(0, 200_000),
+    bodyWeightKg: z.number().min(20).max(400).nullable(),
     notes: optionalText(5000),
   })
   .refine((v) => !v.sleepStart || !v.sleepEnd || v.sleepEnd > v.sleepStart, {

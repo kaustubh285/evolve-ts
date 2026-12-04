@@ -29,6 +29,13 @@
       "when": 1794655352437,
       "tag": "0003_right_marvel_zombies",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796347110997,
+      "tag": "0004_nifty_giant_girl",
+      "breakpoints": true
     }
   ]
 }
