@@ -114,23 +114,33 @@ export function QuickEntryProvider({
     }
   }
 
-  async function save(card: Card) {
+  /** Resolves true when the entry was saved. */
+  async function save(card: Card): Promise<boolean> {
     update(card.id, { status: "saving", error: undefined });
     try {
       await applyQuickEntry({ data: card.entry });
       update(card.id, { status: "saved" });
       router.invalidate(); // pages showing this day pick up the change
+      return true;
     } catch (e) {
       update(card.id, {
         status: "error",
         error: e instanceof Error ? e.message : "Couldn't save",
       });
+      return false;
     }
   }
 
   async function saveAll() {
+    if (pending.length === 0) return;
     // One at a time: they usually hit the same day's check-in.
-    for (const card of pending) await save(card);
+    let allSaved = true;
+    for (const card of pending) allSaved = (await save(card)) && allSaved;
+    // Done → close with a clean slate. Any failure → stay open to show it.
+    if (allSaved) {
+      setCards([]);
+      close();
+    }
   }
 
   return (
