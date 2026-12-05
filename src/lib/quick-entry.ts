@@ -1,7 +1,7 @@
 // Shared by client and server — zod + date math only, no server imports.
 //
 // Quick entry = one typed (later: spoken) sentence → a list of day changes
-// (check-in fields, or meal rows).
+// (check-in fields, or meal / medication rows).
 // Haiku returns `QuickEntryAction`s with times as the user said them ("23:00");
 // `resolveQuickEntry` turns those into real timestamps and check-in fields here in
 // code, so date/timezone rules live in one testable place instead of the prompt.
@@ -34,6 +34,13 @@ export const quickEntryAction = z.discriminatedUnion("kind", [
     kind: z.literal("steps"),
     date: isoDate.optional(),
     steps: z.number().int().min(0).max(200_000),
+  }),
+  z.object({
+    kind: z.literal("medication"),
+    date: isoDate.optional(),
+    time: hhmm.optional(), // only when said
+    name: z.string().trim().min(1).max(100), // "Cetirizine"
+    dose: z.string().trim().min(1).max(50).optional(), // "10mg"
   }),
   z.object({
     kind: z.literal("weight"),
@@ -76,6 +83,14 @@ export const resolvedQuickEntry = z.discriminatedUnion("kind", [
     kind: z.literal("steps"),
     date: isoDate,
     steps: z.number().int().min(0).max(200_000),
+  }),
+  // Becomes one row in the medication table.
+  z.object({
+    kind: z.literal("medication"),
+    date: isoDate,
+    takenAt: z.date().optional(), // only when a time was said
+    name: z.string().trim().min(1).max(100),
+    dose: z.string().trim().min(1).max(50).optional(),
   }),
   z.object({
     kind: z.literal("weight"),
@@ -137,6 +152,14 @@ export function resolveQuickEntry(
           eatenAt: a.time ? zonedDateTime(date, a.time, timeZone) : undefined,
           description: a.text,
           hasProtein: a.protein,
+        };
+      case "medication":
+        return {
+          kind: "medication",
+          date,
+          takenAt: a.time ? zonedDateTime(date, a.time, timeZone) : undefined,
+          name: a.name,
+          dose: a.dose,
         };
       case "steps":
         return { kind: "steps", date, steps: a.steps };

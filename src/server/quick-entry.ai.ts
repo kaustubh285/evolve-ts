@@ -67,9 +67,13 @@ Output a JSON array. Each item is one of:
    - slot: "breakfast", "lunch", "dinner" or "snack". If not said, infer from the time (or NOW's time if none): before 11:00 breakfast, 11:00–15:59 lunch, 19:00 onwards dinner, otherwise snack.
    - text: what they ate, short, in their words, comma-separated ("vadapav, sandwich").
    - protein: true only if the meal clearly has a solid protein source (eggs, chicken, paneer, dal, whey…), false if it clearly doesn't. Omit if unsure.
-3. {"kind":"steps","date"?,"steps"}
-4. {"kind":"weight","date"?,"kg"} — body weight in kg; convert lb (× 0.4536) or stone. "72.4" alone after "weighed" means kg.
-5. {"kind":"note","date"?,"text"} — anything else worth remembering about the day.
+3. {"kind":"medication","date"?,"time"?,"name","dose"?} — a medicine or supplement they took, one item per medicine.
+   - name: the medicine, properly capitalised ("cetirizine" → "Cetirizine", "crocin" → "Crocin").
+   - dose: as said ("10mg", "2 tablets"). Omit if not said.
+   - time: 24-hour HH:mm, only if said; "just took" → NOW's time. Otherwise omit.
+4. {"kind":"steps","date"?,"steps"}
+5. {"kind":"weight","date"?,"kg"} — body weight in kg; convert lb (× 0.4536) or stone. "72.4" alone after "weighed" means kg.
+6. {"kind":"note","date"?,"text"} — anything else worth remembering about the day.
 
 RULES:
 - One item per meal / sleep / thing mentioned. Sleep bed and wake times for the same night go in ONE sleep item.

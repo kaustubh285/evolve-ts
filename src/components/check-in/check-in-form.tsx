@@ -25,6 +25,7 @@ import {
 } from "./form-context";
 import { HealthFields } from "./health-fields";
 import { MealList, type MealRow } from "./meal-list";
+import { MedicationList, type MedicationRow } from "./medication-list";
 import { SleepFields } from "./sleep-fields";
 
 type CheckInFormProps = {
@@ -37,6 +38,7 @@ type CheckInFormProps = {
 	healthEvents: HealthEventRow[];
 	/** Same-day meals (own table, each saves on its own). */
 	meals: MealRow[];
+	medications: MedicationRow[];
 };
 
 const MODAL_TITLES: Record<DayEntryModal["kind"], string> = {
@@ -59,6 +61,7 @@ export function CheckInForm({
 	workouts,
 	healthEvents,
 	meals,
+	medications,
 }: CheckInFormProps) {
 	const router = useRouter();
 	const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -202,6 +205,13 @@ export function CheckInForm({
 					</FormSection>
 					<FormSection title="Food">
 						<MealList date={date} meals={meals} timeZone={timeZone} />
+					</FormSection>
+					<FormSection title="Medication" description="Anything taken today">
+						<MedicationList
+							date={date}
+							medications={medications}
+							timeZone={timeZone}
+						/>
 					</FormSection>
 					<FormSection title="Health & others">
 						{/* Between steps and notes. */}

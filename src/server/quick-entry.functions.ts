@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "#/db";
-import { checkIn, meal } from "#/db/schema";
+import { checkIn, meal, medication } from "#/db/schema";
 import env from "#/env";
 import { dateInZone } from "#/lib/dates";
 import { resolvedQuickEntry } from "#/lib/quick-entry";
@@ -29,7 +29,7 @@ export const previewQuickEntry = createServerFn({ method: "POST" })
 
 /**
  * Quick entry, step 2: save one confirmed entry.
- * A meal becomes a new meal row. Everything else goes into that day's check-in,
+ * A meal / medication becomes a new row in its table. Everything else goes into that day's check-in,
  * touching only the fields the entry is about (notes are appended, not replaced).
  */
 export const applyQuickEntry = createServerFn({ method: "POST" })
@@ -46,6 +46,21 @@ export const applyQuickEntry = createServerFn({ method: "POST" })
           eatenAt,
           // Same rule as saveMeal: the calendar day it was eaten, when there's a time.
           date: eatenAt ? dateInZone(eatenAt, env.APP_TIMEZONE) : data.date,
+        })
+        .returning();
+      return row;
+    }
+
+    if (data.kind === "medication") {
+      const { kind, takenAt, ...rest } = data;
+      const [row] = await db
+        .insert(medication)
+        .values({
+          ...rest,
+          userId,
+          takenAt,
+          // Same rule as saveMedication: the calendar day it was taken, when there's a time.
+          date: takenAt ? dateInZone(takenAt, env.APP_TIMEZONE) : data.date,
         })
         .returning();
       return row;

@@ -22,6 +22,7 @@ import {
   type LucideIcon,
   Moon,
   NotebookPen,
+  Pill,
   Scale,
   SendHorizontal,
   Sparkles,
@@ -427,6 +428,16 @@ function describe(
             : entry.hasProtein
               ? "has protein"
               : "no protein",
+        ),
+      };
+    case "medication":
+      return {
+        icon: Pill,
+        title: [entry.name, entry.dose].filter(Boolean).join(" "),
+        detail: join(
+          day,
+          entry.takenAt && timeInZone(entry.takenAt, timeZone),
+          "medication",
         ),
       };
     case "steps":

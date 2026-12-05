@@ -11,15 +11,20 @@ import {
 } from "@mantine/core";
 import { useClickOutside } from "@mantine/hooks";
 import { useRouter } from "@tanstack/react-router";
-import { BicepsFlexed, Sparkles, Trash2 } from "lucide-react";
+import { BicepsFlexed, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useQuickEntry } from "#/components/quick-entry";
 import type { meal as mealTable } from "#/db/schema";
-import { timeInZone, zonedDateTime } from "#/lib/dates";
+import { timeInZone, todayIso, zonedDateTime } from "#/lib/dates";
 import { type MealSlot, mealSlotLabel } from "#/lib/zod-schemas/meal";
 import { deleteMeal, restoreMeal, saveMeal } from "#/server/meal.functions";
 
 export type MealRow = typeof mealTable.$inferSelect;
+/** What the editor works on: a saved meal, or a new one (no id) not saved yet. */
+type MealDraft = Pick<
+  MealRow,
+  "date" | "eatenAt" | "slot" | "description" | "hasProtein"
+> & { id?: string };
 
 // Shown in the order a day happens (the DB enum order puts snack last).
 const SLOT_ORDER: MealSlot[] = ["breakfast", "lunch", "snack", "dinner"];
@@ -36,7 +41,8 @@ type MealListProps = {
 /**
  * The day's food, grouped by meal. Every row edits in place (tap it), the protein
  * icon toggles with one tap, delete has an undo. New food comes in through the
- * quick-entry spotlight, opened for this day.
+ * quick-entry spotlight (opened for this day), or by hand with a slot's "+",
+ * which opens the same editor empty — no AI call.
  *
  * Lives inside the check-in <form> but never touches its values: each meal saves
  * on its own, so the check-in's whole-row save can't overwrite them.
@@ -44,6 +50,8 @@ type MealListProps = {
 export function MealList({ date, meals, timeZone }: MealListProps) {
   const { open } = useQuickEntry();
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Slot with an empty "new meal" editor open (added by hand, no AI).
+  const [adding, setAdding] = useState<MealSlot | null>(null);
   // The last deleted meal, kept briefly so it can be undone.
   const [deleted, setDeleted] = useState<MealRow | null>(null);
   const router = useRouter();
@@ -86,10 +94,24 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
         const undoHere = deleted?.slot === slot ? deleted : null;
         return (
           <Stack key={slot} gap={2}>
-            <Text size="xs" fw={600} c="dimmed" tt="uppercase">
-              {mealSlotLabel(slot)}
-            </Text>
-            {inSlot.length === 0 && !undoHere && (
+            <Group gap={4}>
+              <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+                {mealSlotLabel(slot)}
+              </Text>
+              <ActionIcon
+                size="xs"
+                variant="subtle"
+                color="gray"
+                onClick={() => {
+                  setEditingId(null);
+                  setAdding(slot);
+                }}
+                aria-label={`Add to ${mealSlotLabel(slot)}`}
+              >
+                <Plus size={12} />
+              </ActionIcon>
+            </Group>
+            {inSlot.length === 0 && !undoHere && adding !== slot && (
               <Text size="sm" c="dimmed" px="xs" py={4}>
                 nothing yet
               </Text>
@@ -115,9 +137,27 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
                   key={m.id}
                   meal={m}
                   timeZone={timeZone}
-                  onEdit={() => setEditingId(m.id)}
+                  onEdit={() => {
+                    setAdding(null);
+                    setEditingId(m.id);
+                  }}
                 />
               ),
+            )}
+            {adding === slot && (
+              <MealEditor
+                meal={{
+                  date,
+                  slot,
+                  description: "",
+                  // Logging today → probably just now. Another day → leave it blank.
+                  eatenAt: date === todayIso(timeZone) ? new Date() : null,
+                  hasProtein: null,
+                }}
+                timeZone={timeZone}
+                onClose={() => setAdding((s) => (s === slot ? null : s))}
+                onDeleted={() => setAdding(null)}
+              />
             )}
             {undoHere && (
               <Group gap="xs" px="xs" py={2} wrap="nowrap">
@@ -140,8 +180,8 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
   );
 }
 
-/** Everything saveMeal needs, from a row plus the changed fields. */
-function toInput(m: MealRow, changes: Partial<MealRow> = {}) {
+/** Everything saveMeal needs, from a meal plus the changed fields. No id → creates. */
+function toInput(m: MealDraft, changes: Partial<MealDraft> = {}) {
   const next = { ...m, ...changes };
   return {
     id: next.id,
@@ -213,8 +253,9 @@ function MealLine({
 }
 
 /**
- * Edit mode, in place of the row. Saves when you leave it (Done, Enter, or a click
- * elsewhere); Esc throws the changes away.
+ * Edit mode, in place of the row — also used empty to add a meal by hand.
+ * Saves when you leave it (Done, Enter, or a click elsewhere); Esc throws the
+ * changes away. A new meal left empty is simply dropped.
  */
 function MealEditor({
   meal,
@@ -222,16 +263,18 @@ function MealEditor({
   onClose,
   onDeleted,
 }: {
-  meal: MealRow;
+  meal: MealDraft;
   timeZone: string;
   onClose: () => void;
   onDeleted: () => void;
 }) {
   const router = useRouter();
+  const isNew = !meal.id;
   const startTime = meal.eatenAt ? timeInZone(meal.eatenAt, timeZone) : "";
   const [time, setTime] = useState(startTime);
   const [description, setDescription] = useState(meal.description);
   const [slot, setSlot] = useState<MealSlot>(meal.slot);
+  const [protein, setProtein] = useState(meal.hasProtein);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -243,11 +286,16 @@ function MealEditor({
     if (busy.current) return;
     const text = description.trim();
     if (!text) {
+      if (isNew) return onClose(); // nothing typed → nothing to add
       setError("What did you have? (or delete it)");
       return;
     }
     const unchanged =
-      time === startTime && text === meal.description && slot === meal.slot;
+      !isNew &&
+      time === startTime &&
+      text === meal.description &&
+      slot === meal.slot &&
+      protein === meal.hasProtein;
     if (unchanged) return onClose();
 
     busy.current = true;
@@ -256,6 +304,7 @@ function MealEditor({
         data: toInput(meal, {
           description: text,
           slot,
+          hasProtein: protein,
           // No time → stays untimed. The day stays this meal's day.
           eatenAt: time ? zonedDateTime(meal.date, time, timeZone) : null,
         }),
@@ -270,6 +319,7 @@ function MealEditor({
   }
 
   async function remove() {
+    if (!meal.id) return onClose(); // a new meal: just discard
     busy.current = true; // no save-on-click-outside while deleting
     try {
       await deleteMeal({ data: { id: meal.id } });
@@ -282,6 +332,15 @@ function MealEditor({
     }
   }
 
+  // Inside the check-in <form>: Enter must not submit it.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commit();
+    }
+    if (e.key === "Escape") onClose();
+  };
+
   return (
     <Paper ref={panel} withBorder p="xs" radius="md">
       <Stack gap="xs">
@@ -292,6 +351,7 @@ function MealEditor({
             w={110}
             value={time}
             onChange={(e) => setTime(e.currentTarget.value)}
+            onKeyDown={onKeyDown}
             aria-label="Time"
           />
           <TextInput
@@ -300,17 +360,21 @@ function MealEditor({
             flex={1}
             value={description}
             onChange={(e) => setDescription(e.currentTarget.value)}
+            placeholder="What did you have?"
             aria-label="What you had"
             error={!!error}
-            onKeyDown={(e) => {
-              // Inside the check-in <form>: Enter must not submit it.
-              if (e.key === "Enter") {
-                e.preventDefault();
-                commit();
-              }
-              if (e.key === "Escape") onClose();
-            }}
+            onKeyDown={onKeyDown}
           />
+          <ActionIcon
+            mt={4}
+            variant={protein ? "light" : "subtle"}
+            color={protein ? undefined : "gray"}
+            onClick={() => setProtein((p) => !p)}
+            aria-pressed={!!protein}
+            aria-label={protein ? "Has protein" : "No protein"}
+          >
+            <BicepsFlexed size={16} strokeWidth={protein ? 2.4 : 1.6} />
+          </ActionIcon>
         </Group>
         <SegmentedControl
           size="xs"
@@ -329,10 +393,10 @@ function MealEditor({
             size="compact-sm"
             variant="subtle"
             color="red"
-            leftSection={<Trash2 size={14} />}
+            leftSection={isNew ? undefined : <Trash2 size={14} />}
             onClick={remove}
           >
-            Delete
+            {isNew ? "Cancel" : "Delete"}
           </Button>
           <Button size="compact-sm" onClick={commit}>
             Done

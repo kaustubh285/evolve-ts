@@ -18,6 +18,7 @@ export const Route = createFileRoute("/_authed/check-in/$date")({
 			workouts: day.workouts,
 			healthEvents: day.healthEvents,
 			meals: day.meals,
+			medications: day.medications,
 		};
 	},
 	params: {
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_authed/check-in/$date")({
 
 function RouteComponent() {
 	const { date } = Route.useParams();
-	const { checkIn, timeZone, workouts, healthEvents, meals } =
+	const { checkIn, timeZone, workouts, healthEvents, meals, medications } =
 		Route.useLoaderData();
 	const { addDate } = useRecentCheckInDates();
 
@@ -57,6 +58,7 @@ function RouteComponent() {
 				workouts={workouts}
 				healthEvents={healthEvents}
 				meals={meals}
+				medications={medications}
 			/>
 		</PageWrapper>
 	);

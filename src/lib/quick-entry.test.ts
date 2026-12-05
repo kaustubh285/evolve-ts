@@ -98,3 +98,15 @@ it("weight: kg goes to bodyWeightKg on that day", () => {
     bodyWeightKg: 72.4,
   });
 });
+
+it("medication: name, dose and a said time", () => {
+  const [m] = resolveQuickEntry(
+    [{ kind: "medication", name: "Cetirizine", dose: "10mg", time: "21:00" }],
+    london,
+  );
+  if (m.kind !== "medication") assert.fail();
+  assert.equal(m.date, "2026-12-01");
+  assert.equal(m.name, "Cetirizine");
+  assert.equal(m.dose, "10mg");
+  assert.equal(m.takenAt?.toISOString(), "2026-12-01T21:00:00.000Z");
+});
