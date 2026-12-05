@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuickEntry } from "#/components/quick-entry";
 import type { meal as mealTable } from "#/db/schema";
 import { timeInZone, todayIso, zonedDateTime } from "#/lib/dates";
+import { proteinScore } from "#/lib/insights";
 import { type MealSlot, mealSlotLabel } from "#/lib/zod-schemas/meal";
 import { deleteMeal, restoreMeal, saveMeal } from "#/server/meal.functions";
 
@@ -28,8 +29,6 @@ type MealDraft = Pick<
 
 // Shown in the order a day happens (the DB enum order puts snack last).
 const SLOT_ORDER: MealSlot[] = ["breakfast", "lunch", "snack", "dinner"];
-// The protein score counts these three, like the old check-in flags did.
-const PROTEIN_SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 const UNDO_MS = 6000;
 
 type MealListProps = {
@@ -68,16 +67,12 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
     await router.invalidate();
   }
 
-  const proteinScore = PROTEIN_SLOTS.filter((slot) =>
-    meals.some((m) => m.slot === slot && m.hasProtein),
-  ).length;
-
   return (
     <Stack gap="xs">
       <Group justify="space-between" wrap="nowrap">
         <Group gap={6} wrap="nowrap" c="dimmed">
           <BicepsFlexed size={16} aria-hidden />
-          <Text size="sm">Protein {proteinScore}/3</Text>
+          <Text size="sm">Protein {proteinScore(meals)}/3</Text>
         </Group>
         <Button
           size="xs"
