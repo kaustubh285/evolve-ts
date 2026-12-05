@@ -20,7 +20,8 @@
 		"db:push": "drizzle-kit push",
 		"db:pull": "drizzle-kit pull",
 		"db:studio": "drizzle-kit studio",
-		"patches": "bun scripts/patch.ts"
+		"patches": "bun scripts/patch.ts",
+		"evals": "bun evals/quick-entry.eval.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.16.0",
