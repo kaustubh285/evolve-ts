@@ -1,6 +1,6 @@
 import { Badge, Group, Stack, Text, VisuallyHidden } from "@mantine/core";
 import {
-  Beef,
+  BicepsFlexed,
   Dumbbell,
   Footprints,
   HeartPulse,
@@ -12,14 +12,18 @@ import { severityBand } from "#/components/health/severity-picker";
 import { LinkCard } from "#/components/links";
 import { formatIso, timeInZone } from "#/lib/dates";
 import { formatMinutes, formatThousands } from "#/lib/format";
+import { PROTEIN_SLOTS, proteinBySlot } from "#/lib/insights";
 import { healthEventLabel } from "#/lib/zod-schemas/health-event";
+import { mealSlotLabel } from "#/lib/zod-schemas/meal";
 import type { CheckInRow } from "./form-context";
+import type { MealRow } from "./meal-list";
 
 type CheckInCompactProps = {
   /** Workouts / health events are attached by getCheckInRange (linked by date). Optional so a bare row works too. */
   checkIn: CheckInRow & {
     workouts?: unknown[];
     healthEvents?: HealthEventRow[];
+    meals?: MealRow[];
   };
   /** Zone to show times in (from router context), so server and browser render the same text. */
   timeZone: string;
@@ -61,11 +65,12 @@ export function CheckInCompact({
         )
       : null;
 
-  const protein = [
-    { name: "Breakfast", had: checkIn.proteinAtBreakfast },
-    { name: "Lunch", had: checkIn.proteinAtLunch },
-    { name: "Dinner", had: checkIn.proteinAtDinner },
-  ];
+  const meals = checkIn.meals ?? [];
+  const bySlot = proteinBySlot(meals);
+  const protein = PROTEIN_SLOTS.map((slot) => ({
+    name: mealSlotLabel(slot),
+    had: bySlot[slot],
+  }));
 
   return (
     <LinkCard
@@ -100,7 +105,7 @@ export function CheckInCompact({
         </Stat>
 
         <Group gap="lg">
-          <Stat icon={<Beef size={16} />}>
+          <Stat icon={<BicepsFlexed size={16} />}>
             {/* B L D: bold = had protein, dimmed = didn't. */}
             {protein.map(({ name, had }) => (
               <Text
@@ -133,9 +138,10 @@ export function CheckInCompact({
           healthEvents={checkIn.healthEvents ?? []}
         />
 
-        {checkIn.meal && (
+        {/* What was eaten, in time order: "Poha · Vadapav, sandwich · Chips". */}
+        {meals.length > 0 && (
           <Text size="sm" c="dimmed" lineClamp={1}>
-            {checkIn.meal}
+            {meals.map((m) => m.description).join(" · ")}
           </Text>
         )}
       </Stack>

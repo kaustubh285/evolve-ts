@@ -2,8 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "#/db";
-import { checkIn } from "#/db/schema";
+import { checkIn, meal, medication } from "#/db/schema";
+import env from "#/env";
+import { dateInZone } from "#/lib/dates";
 import { resolvedQuickEntry } from "#/lib/quick-entry";
+import { isoDate } from "#/lib/zod-schemas/common";
 import { authMiddleware } from "./middleware";
 import { parseQuickEntry } from "./quick-entry.ai";
 
@@ -13,30 +16,59 @@ import { parseQuickEntry } from "./quick-entry.ai";
  */
 export const previewQuickEntry = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ text: z.string().trim().min(1).max(1000) }))
-  .handler(({ data }) => parseQuickEntry(data.text));
+  .validator(
+    z.object({
+      text: z.string().trim().min(1).max(1000),
+      // The day being logged, when the spotlight was opened from a past day's page.
+      date: isoDate.optional(),
+    }),
+  )
+  .handler(({ data }) =>
+    parseQuickEntry(data.text, { defaultDate: data.date }),
+  );
 
 /**
- * Quick entry, step 2: save one confirmed entry into that day's check-in.
- * Only touches the fields the entry is about; meal lines and notes are appended,
- * so logging lunch never wipes breakfast.
+ * Quick entry, step 2: save one confirmed entry.
+ * A meal / medication becomes a new row in its table. Everything else goes into that day's check-in,
+ * touching only the fields the entry is about (notes are appended, not replaced).
  */
 export const applyQuickEntry = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(resolvedQuickEntry)
   .handler(async ({ data, context: { userId } }) => {
+    if (data.kind === "meal") {
+      const { kind, eatenAt, ...rest } = data;
+      const [row] = await db
+        .insert(meal)
+        .values({
+          ...rest,
+          userId,
+          eatenAt,
+          // Same rule as saveMeal: the calendar day it was eaten, when there's a time.
+          date: eatenAt ? dateInZone(eatenAt, env.APP_TIMEZONE) : data.date,
+        })
+        .returning();
+      return row;
+    }
+
+    if (data.kind === "medication") {
+      const { kind, takenAt, ...rest } = data;
+      const [row] = await db
+        .insert(medication)
+        .values({
+          ...rest,
+          userId,
+          takenAt,
+          // Same rule as saveMedication: the calendar day it was taken, when there's a time.
+          date: takenAt ? dateInZone(takenAt, env.APP_TIMEZONE) : data.date,
+        })
+        .returning();
+      return row;
+    }
+
     type Fields = Omit<typeof checkIn.$inferInsert, "userId" | "date">;
-    const proteinField = {
-      breakfast: "proteinAtBreakfast",
-      lunch: "proteinAtLunch",
-      dinner: "proteinAtDinner",
-      snack: null, // no protein column for snacks
-    } as const;
     // Existing text + newline + new line ("" counts as empty, so no leading newline).
-    const append = (
-      column: typeof checkIn.meal | typeof checkIn.notes,
-      line: string,
-    ): SQL =>
+    const append = (column: typeof checkIn.notes, line: string): SQL =>
       sql`concat_ws(${"\n"}::text, nullif(${column}, ''), ${line}::text)`;
 
     // `insert` = the values when the day has no check-in yet.
@@ -48,16 +80,6 @@ export const applyQuickEntry = createServerFn({ method: "POST" })
         const { sleepStart, sleepEnd, sleepQuality } = data;
         insert = { sleepStart, sleepEnd, sleepQuality };
         update = insert;
-        break;
-      }
-      case "meal": {
-        const protein = proteinField[data.slot];
-        const flag =
-          protein && data.protein !== undefined
-            ? { [protein]: data.protein }
-            : {};
-        insert = { meal: data.line, ...flag };
-        update = { meal: append(checkIn.meal, data.line), ...flag };
         break;
       }
       case "steps":

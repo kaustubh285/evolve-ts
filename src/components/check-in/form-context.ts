@@ -11,6 +11,8 @@ export type CheckInFormValues = {
   sleepStart: string; // "HH:MM", the night before (or after midnight)
   sleepEnd: string; // "HH:MM", the morning of `date`
   sleepQuality: number | null; // no input yet; carried so saving doesn't wipe it
+  // Old food fields: no inputs any more (meals have their own table now). Carried so a
+  // save doesn't wipe them before the backfill copies them; removed in release 2.
   meal: string;
   proteinAtBreakfast: boolean;
   proteinAtLunch: boolean;

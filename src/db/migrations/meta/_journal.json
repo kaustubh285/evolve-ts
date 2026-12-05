@@ -36,6 +36,20 @@
       "when": 1796347110997,
       "tag": "0004_nifty_giant_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796465819518,
+      "tag": "0005_famous_strong_guy",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796468595211,
+      "tag": "0006_long_rachel_grey",
+      "breakpoints": true
     }
   ]
 }
