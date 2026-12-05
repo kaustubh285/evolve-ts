@@ -1,5 +1,4 @@
 import { Card, Group, Stack, Text } from "@mantine/core";
-import { Pill } from "lucide-react";
 import { LinkCard } from "#/components/links";
 import type { healthEvent } from "#/db/schema";
 import { dateInZone, formatIso, timeInZone } from "#/lib/dates";
@@ -66,19 +65,6 @@ export function HealthEventCompact({
         {formatIso(e.date)}
         {when && ` · ${when}`}
       </Text>
-      {e.medication && (
-        <Group gap={6} wrap="nowrap">
-          <Text c="dimmed" display="flex" aria-hidden>
-            <Pill size={16} />
-          </Text>
-          <Text size="sm" lineClamp={1}>
-            <Text span size="sm" c="dimmed">
-              Took{" "}
-            </Text>
-            {e.medication}
-          </Text>
-        </Group>
-      )}
       {e.notes && (
         <Text size="sm" c="dimmed" lineClamp={2}>
           {e.notes}
