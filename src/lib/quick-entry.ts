@@ -8,10 +8,9 @@
 import { z } from "zod";
 import { addDays, dateInZone, zonedDateTime } from "./dates";
 import { isoDate } from "./zod-schemas/common";
+import { MEAL_SLOTS } from "./zod-schemas/meal";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:mm, 24-hour");
-
-export const MEAL_SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const;
 
 // What the model returns. `date` = which check-in day; omitted = today.
 export const quickEntryAction = z.discriminatedUnion("kind", [
