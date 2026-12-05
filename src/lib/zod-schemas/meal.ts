@@ -7,6 +7,10 @@ export const MEAL_SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const;
 
 export type MealSlot = (typeof MEAL_SLOTS)[number];
 
+/** "breakfast" → "Breakfast", "snack" → "Snack" */
+export const mealSlotLabel = (slot: MealSlot) =>
+  slot[0].toUpperCase() + slot.slice(1);
+
 // No `id` → create. With `id` → update that meal (the inline editor sends the whole meal).
 export const mealInput = z.object({
   id: z.uuid().optional(),

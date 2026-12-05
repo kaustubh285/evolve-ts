@@ -1,6 +1,6 @@
 import { Badge, Group, Stack, Text, VisuallyHidden } from "@mantine/core";
 import {
-  Beef,
+  BicepsFlexed,
   Dumbbell,
   Footprints,
   HeartPulse,
@@ -100,7 +100,7 @@ export function CheckInCompact({
         </Stat>
 
         <Group gap="lg">
-          <Stat icon={<Beef size={16} />}>
+          <Stat icon={<BicepsFlexed size={16} />}>
             {/* B L D: bold = had protein, dimmed = didn't. */}
             {protein.map(({ name, had }) => (
               <Text

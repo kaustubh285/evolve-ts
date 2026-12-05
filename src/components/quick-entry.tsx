@@ -31,6 +31,7 @@ import {
 import { createContext, useContext, useRef, useState } from "react";
 import { formatIso, timeInZone, todayIso } from "#/lib/dates";
 import type { ResolvedQuickEntry } from "#/lib/quick-entry";
+import { mealSlotLabel } from "#/lib/zod-schemas/meal";
 import {
   applyQuickEntry,
   previewQuickEntry,
@@ -49,12 +50,13 @@ type Card = {
 };
 
 const QuickEntryContext = createContext<{
-  open: () => void;
+  /** Open the spotlight. `date`: log for that day (a past day's page); omit for today. */
+  open: (date?: string) => void;
   /** Cards still waiting for ✓ — shown on the trigger after closing. */
   pendingCount: number;
 } | null>(null);
 
-function useQuickEntry() {
+export function useQuickEntry() {
   const ctx = useContext(QuickEntryContext);
   if (!ctx) throw new Error("useQuickEntry needs <QuickEntryProvider>");
   return ctx;
@@ -72,15 +74,20 @@ export function QuickEntryProvider({
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
+  // The day being logged; undefined = today.
+  const [day, setDay] = useState<string>();
   const nextId = useRef(0);
 
-  const open = () => setOpened(true);
+  const open = (date?: string) => {
+    setDay(date);
+    setOpened(true);
+  };
   // Closing keeps the text and cards — reopening picks up where you left off.
   const close = () => setOpened(false);
   // Ignored while typing in an input (Mantine's default), so `/` still types a slash.
   useHotkeys([
-    ["/", open],
-    ["mod+K", open],
+    ["/", () => open()],
+    ["mod+K", () => open()],
   ]);
 
   const pending = cards.filter((c) => c.status !== "saved");
@@ -93,7 +100,9 @@ export function QuickEntryProvider({
     setThinking(true);
     setError(null);
     try {
-      const entries = await previewQuickEntry({ data: { text: value } });
+      const entries = await previewQuickEntry({
+        data: { text: value, date: day },
+      });
       if (entries.length === 0) {
         setError("Found nothing to log in that.");
         return;
@@ -158,6 +167,12 @@ export function QuickEntryProvider({
         transitionProps={{ transition: "pop", duration: 150 }}
         aria-label="Quick entry"
       >
+        {/* Opened from a past day's page: say so, so nothing lands on the wrong day. */}
+        {day && day !== todayIso(timeZone) && (
+          <Text size="xs" c="dimmed" px="md" pt="sm">
+            Logging for {formatIso(day)}
+          </Text>
+        )}
         {/* The input: big, borderless, first thing focused. */}
         <Group gap="sm" px="md" py="sm" wrap="nowrap" align="flex-start">
           <Box pt={8} c="dimmed">
@@ -265,7 +280,7 @@ export function QuickEntryTrigger({ showHotkey = false }) {
   const { open, pendingCount } = useQuickEntry();
   return (
     <UnstyledButton
-      onClick={open}
+      onClick={() => open()}
       w="100%"
       h={TRIGGER_HEIGHT}
       px="sm"
@@ -402,12 +417,14 @@ function describe(
     case "meal":
       return {
         icon: Utensils,
-        title: entry.line,
+        title: entry.description,
         detail: join(
           day,
-          entry.protein === undefined
+          entry.eatenAt && timeInZone(entry.eatenAt, timeZone),
+          mealSlotLabel(entry.slot),
+          entry.hasProtein === undefined
             ? null
-            : entry.protein
+            : entry.hasProtein
               ? "has protein"
               : "no protein",
         ),

@@ -44,7 +44,7 @@ it("today comes from `now` in the app timezone, not UTC", () => {
   assert.equal(n.date, "2026-12-01");
 });
 
-it("meal: becomes a labelled line to append", () => {
+it("meal: no time said → no eatenAt (never invented)", () => {
   const [m] = resolveQuickEntry(
     [
       {
@@ -60,9 +60,34 @@ it("meal: becomes a labelled line to append", () => {
     kind: "meal",
     date: "2026-12-01",
     slot: "lunch",
-    line: "Lunch: vadapav, sandwich",
-    protein: false,
+    eatenAt: undefined,
+    description: "vadapav, sandwich",
+    hasProtein: false,
   });
+});
+
+it("meal: a said time becomes eatenAt on that day, in the app timezone", () => {
+  const [m] = resolveQuickEntry(
+    [{ kind: "meal", slot: "snack", time: "15:00", text: "chips" }],
+    { ...london, now: new Date("2026-07-01T18:00:00Z") }, // BST
+  );
+  if (m.kind !== "meal") assert.fail();
+  assert.equal(m.date, "2026-07-01");
+  assert.equal(m.eatenAt?.toISOString(), "2026-07-01T14:00:00.000Z");
+});
+
+it("defaultDate: logging from a past day's page lands on that day", () => {
+  const [m] = resolveQuickEntry(
+    [{ kind: "meal", slot: "dinner", text: "dal chawal" }],
+    { ...london, defaultDate: "2026-11-28" },
+  );
+  assert.equal(m.date, "2026-11-28");
+  // …but a day the user named still wins.
+  const [n] = resolveQuickEntry(
+    [{ kind: "note", date: "2026-11-27", text: "x" }],
+    { ...london, defaultDate: "2026-11-28" },
+  );
+  assert.equal(n.date, "2026-11-27");
 });
 
 it("weight: kg goes to bodyWeightKg on that day", () => {
