@@ -19,7 +19,8 @@
 		"db:migrate": "drizzle-kit migrate",
 		"db:push": "drizzle-kit push",
 		"db:pull": "drizzle-kit pull",
-		"db:studio": "drizzle-kit studio"
+		"db:studio": "drizzle-kit studio",
+		"patches": "bun scripts/patch.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.16.0",
