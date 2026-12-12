@@ -30,7 +30,6 @@ type HealthEventFormValues = {
   start: string;
   end: string; // "" = ongoing / unknown
   severity: number | string;
-  medication: string;
   notes: string;
 };
 
@@ -58,7 +57,6 @@ function toHealthEventInput(
     startedAt: fromDateTimeLocal(v.start, timeZone),
     endedAt: fromDateTimeLocal(v.end, timeZone),
     severity: typeof v.severity === "number" ? v.severity : null,
-    medication: text(v.medication),
     notes: text(v.notes),
   };
 }
@@ -73,7 +71,6 @@ function fromHealthEvent(
     start: e.startedAt ? toDateTimeLocal(e.startedAt, timeZone) : "",
     end: e.endedAt ? toDateTimeLocal(e.endedAt, timeZone) : "",
     severity: e.severity ?? "",
-    medication: e.medication ?? "",
     notes: e.notes ?? "",
   };
 }
@@ -109,7 +106,6 @@ export function HealthEventForm({
           start: "",
           end: "",
           severity: "",
-          medication: "",
           notes: "",
         },
   });
@@ -175,12 +171,6 @@ export function HealthEventForm({
         </SimpleGrid>
 
         <SeverityPicker {...form.getInputProps("severity")} />
-
-        <TextInput
-          label="Medication"
-          placeholder="e.g. Ibuprofen 400mg"
-          {...form.getInputProps("medication")}
-        />
 
         <Textarea
           label="Notes"

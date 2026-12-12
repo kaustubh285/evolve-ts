@@ -114,11 +114,7 @@ export function DayEntries({
 
         {healthEvents.map((h) => {
           const band = h.severity != null ? severityBand(h.severity) : null;
-          const detail = [
-            healthTimeRange(h, timeZone),
-            h.medication && `Took ${h.medication}`,
-            h.notes,
-          ]
+          const detail = [healthTimeRange(h, timeZone), h.notes]
             .filter(Boolean)
             .join(" · ");
           return (

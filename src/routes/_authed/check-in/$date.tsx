@@ -17,6 +17,9 @@ export const Route = createFileRoute("/_authed/check-in/$date")({
 			// Same-day entries, linked to the check-in by date.
 			workouts: day.workouts,
 			healthEvents: day.healthEvents,
+			meals: day.meals,
+			medications: day.medications,
+			legacyMeal: day.legacyMeal,
 		};
 	},
 	params: {
@@ -29,7 +32,15 @@ export const Route = createFileRoute("/_authed/check-in/$date")({
 
 function RouteComponent() {
 	const { date } = Route.useParams();
-	const { checkIn, timeZone, workouts, healthEvents } = Route.useLoaderData();
+	const {
+		checkIn,
+		timeZone,
+		workouts,
+		healthEvents,
+		meals,
+		medications,
+		legacyMeal,
+	} = Route.useLoaderData();
 	const { addDate } = useRecentCheckInDates();
 
 	// Remember this day for the side nav's "Recent days". In an effect: localStorage is browser-only.
@@ -54,6 +65,9 @@ function RouteComponent() {
 				timeZone={timeZone}
 				workouts={workouts}
 				healthEvents={healthEvents}
+				meals={meals}
+				medications={medications}
+				legacyMeal={legacyMeal}
 			/>
 		</PageWrapper>
 	);

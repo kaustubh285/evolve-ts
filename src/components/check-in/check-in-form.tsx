@@ -15,7 +15,6 @@ import { addDays, formatIso, todayIso } from "#/lib/dates";
 import { checkInInput } from "#/lib/zod-schemas/check-in";
 import { saveCheckIn } from "#/server/check-in.functions";
 import { DayEntries, type DayEntryModal } from "./day-entries";
-import { FoodFields } from "./food-fields";
 import {
 	CheckInFormProvider,
 	type CheckInFormValues,
@@ -25,6 +24,8 @@ import {
 	useCheckInForm,
 } from "./form-context";
 import { HealthFields } from "./health-fields";
+import { MealList, type MealRow } from "./meal-list";
+import { MedicationList, type MedicationRow } from "./medication-list";
 import { SleepFields } from "./sleep-fields";
 
 type CheckInFormProps = {
@@ -35,6 +36,11 @@ type CheckInFormProps = {
 	/** Same-day workouts and health events (linked by date, from getCheckIn). */
 	workouts: WorkoutWithSets[];
 	healthEvents: HealthEventRow[];
+	/** Same-day meals (own table, each saves on its own). */
+	meals: MealRow[];
+	medications: MedicationRow[];
+	/** The old food text, set by the server only until the backfill has copied it into meals. */
+	legacyMeal?: string | null;
 };
 
 const MODAL_TITLES: Record<DayEntryModal["kind"], string> = {
@@ -56,6 +62,9 @@ export function CheckInForm({
 	timeZone,
 	workouts,
 	healthEvents,
+	meals,
+	medications,
+	legacyMeal,
 }: CheckInFormProps) {
 	const router = useRouter();
 	const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -198,7 +207,21 @@ export function CheckInForm({
 						<SleepFields />
 					</FormSection>
 					<FormSection title="Food">
-						<FoodFields />
+						{legacyMeal && (
+							// Read-only: it's being moved into meals, so adding it again would duplicate it.
+							<Text size="sm" c="dimmed" style={{ whiteSpace: "pre-line" }}>
+								From the old food log (moving into the meals below soon):{" "}
+								{legacyMeal}
+							</Text>
+						)}
+						<MealList date={date} meals={meals} timeZone={timeZone} />
+					</FormSection>
+					<FormSection title="Medication" description="Anything taken today">
+						<MedicationList
+							date={date}
+							medications={medications}
+							timeZone={timeZone}
+						/>
 					</FormSection>
 					<FormSection title="Health & others">
 						{/* Between steps and notes. */}

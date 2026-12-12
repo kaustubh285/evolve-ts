@@ -29,6 +29,11 @@ fi
 # Fail the deploy (instead of serving errors) if the DB is unreachable or a migration breaks.
 MIGRATIONS_DIR=/app/migrations node /app/migrate.mjs
 
+# One-off data patches (src/patches/) not run yet. Unlike a migration, a failing patch
+# doesn't stop the deploy: it's rolled back, logged, and retried on the next start.
+PATCHES_DIR=/app/patches node /app/patch.mjs \
+  || echo "[start] a patch failed (see above) — starting the app anyway"
+
 echo "[start] app on 0.0.0.0:${APP_PORT}"
 HOST=0.0.0.0 PORT="$APP_PORT" node /app/.output/server/index.mjs &
 APP_PID=$!

@@ -30,7 +30,8 @@ export const healthEventInput = z
     startedAt: z.date().nullable(),
     endedAt: z.date().nullable(), // null = ongoing / unknown
     severity: optionalInt(1, 10),
-    medication: optionalText(500),
+    // No medication: it has its own table now (taken with or without an event).
+    // health_event.medication is left untouched until the backfill has copied it.
     notes: optionalText(2000),
   })
   .refine((v) => !v.startedAt || !v.endedAt || v.endedAt >= v.startedAt, {

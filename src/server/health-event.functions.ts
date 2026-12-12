@@ -7,6 +7,7 @@ import env from "#/env";
 import { dateInZone } from "#/lib/dates";
 import { idInput, isoDate } from "#/lib/zod-schemas/common";
 import { healthEventInput } from "#/lib/zod-schemas/health-event";
+import { legacyPending, withLegacyMedication } from "./legacy.db";
 import { authMiddleware } from "./middleware";
 
 export const saveHealthEvent = createServerFn({ method: "POST" })
@@ -91,5 +92,8 @@ export const getHealthEventRange = createServerFn({ method: "GET" })
         ),
       orderBy: (h, { asc, desc }) => [desc(h.date), asc(h.startedAt)],
     });
-    return { healthEvents };
+    // The old medication text, shown read-only until the backfill has copied it.
+    return {
+      healthEvents: withLegacyMedication(await legacyPending(), healthEvents),
+    };
   });

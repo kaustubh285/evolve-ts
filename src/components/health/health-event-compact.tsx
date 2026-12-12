@@ -6,7 +6,10 @@ import { dateInZone, formatIso, timeInZone } from "#/lib/dates";
 import { healthEventLabel } from "#/lib/zod-schemas/health-event";
 import { severityBand } from "./severity-picker";
 
-export type HealthEventRow = typeof healthEvent.$inferSelect;
+export type HealthEventRow = typeof healthEvent.$inferSelect & {
+  /** The old medication text, set by the server only until the backfill has copied it. */
+  legacyMedication?: string | null;
+};
 
 type HealthEventCompactProps = {
   event: HealthEventRow;
@@ -66,7 +69,7 @@ export function HealthEventCompact({
         {formatIso(e.date)}
         {when && ` · ${when}`}
       </Text>
-      {e.medication && (
+      {e.legacyMedication && (
         <Group gap={6} wrap="nowrap">
           <Text c="dimmed" display="flex" aria-hidden>
             <Pill size={16} />
@@ -75,7 +78,7 @@ export function HealthEventCompact({
             <Text span size="sm" c="dimmed">
               Took{" "}
             </Text>
-            {e.medication}
+            {e.legacyMedication}
           </Text>
         </Group>
       )}

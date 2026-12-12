@@ -1,8 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-
-import * as schema from "./schema/index.ts";
 import env from "#/env.ts";
+import * as schema from "./schema/index.ts";
 
 // We create the pool ourselves (instead of drizzle(url)) to attach an error handler.
 // When Postgres drops an IDLE connection — container restart, upgrade, reboot order —
@@ -18,3 +17,6 @@ pool.on("error", (err) => {
 });
 
 export const db = drizzle(pool, { schema, casing: "snake_case" });
+
+/** A transaction handle, e.g. what each patch in src/patches/ receives. */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
