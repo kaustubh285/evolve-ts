@@ -24,6 +24,8 @@ type CheckInCompactProps = {
     workouts?: unknown[];
     healthEvents?: HealthEventRow[];
     meals?: MealRow[];
+    /** The old food text, set by the server only until the backfill has copied it. */
+    legacyMeal?: string | null;
   };
   /** Zone to show times in (from router context), so server and browser render the same text. */
   timeZone: string;
@@ -139,10 +141,16 @@ export function CheckInCompact({
         />
 
         {/* What was eaten, in time order: "Poha · Vadapav, sandwich · Chips". */}
-        {meals.length > 0 && (
+        {meals.length > 0 ? (
           <Text size="sm" c="dimmed" lineClamp={1}>
             {meals.map((m) => m.description).join(" · ")}
           </Text>
+        ) : (
+          checkIn.legacyMeal && (
+            <Text size="sm" c="dimmed" lineClamp={1}>
+              {checkIn.legacyMeal}
+            </Text>
+          )
         )}
       </Stack>
     </LinkCard>

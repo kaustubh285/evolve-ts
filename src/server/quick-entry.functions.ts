@@ -7,6 +7,7 @@ import env from "#/env";
 import { dateInZone } from "#/lib/dates";
 import { resolvedQuickEntry } from "#/lib/quick-entry";
 import { isoDate } from "#/lib/zod-schemas/common";
+import { ensureCheckIn } from "./check-in.db";
 import { authMiddleware } from "./middleware";
 import { parseQuickEntry } from "./quick-entry.ai";
 
@@ -38,32 +39,30 @@ export const applyQuickEntry = createServerFn({ method: "POST" })
   .handler(async ({ data, context: { userId } }) => {
     if (data.kind === "meal") {
       const { kind, eatenAt, ...rest } = data;
-      const [row] = await db
-        .insert(meal)
-        .values({
-          ...rest,
-          userId,
-          eatenAt,
-          // Same rule as saveMeal: the calendar day it was eaten, when there's a time.
-          date: eatenAt ? dateInZone(eatenAt, env.APP_TIMEZONE) : data.date,
-        })
-        .returning();
-      return row;
+      // Same rule as saveMeal: the calendar day it was eaten, when there's a time.
+      const date = eatenAt ? dateInZone(eatenAt, env.APP_TIMEZONE) : data.date;
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(meal)
+          .values({ ...rest, userId, eatenAt, date })
+          .returning();
+        await ensureCheckIn(tx, userId, date);
+        return row;
+      });
     }
 
     if (data.kind === "medication") {
       const { kind, takenAt, ...rest } = data;
-      const [row] = await db
-        .insert(medication)
-        .values({
-          ...rest,
-          userId,
-          takenAt,
-          // Same rule as saveMedication: the calendar day it was taken, when there's a time.
-          date: takenAt ? dateInZone(takenAt, env.APP_TIMEZONE) : data.date,
-        })
-        .returning();
-      return row;
+      // Same rule as saveMedication: the calendar day it was taken, when there's a time.
+      const date = takenAt ? dateInZone(takenAt, env.APP_TIMEZONE) : data.date;
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(medication)
+          .values({ ...rest, userId, takenAt, date })
+          .returning();
+        await ensureCheckIn(tx, userId, date);
+        return row;
+      });
     }
 
     type Fields = Omit<typeof checkIn.$inferInsert, "userId" | "date">;

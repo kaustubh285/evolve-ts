@@ -11,13 +11,19 @@ export type MealSlot = (typeof MEAL_SLOTS)[number];
 export const mealSlotLabel = (slot: MealSlot) =>
   slot[0].toUpperCase() + slot.slice(1);
 
+export const MEAL_DESCRIPTION_MAX = 500;
+
 // No `id` → create. With `id` → update that meal (the inline editor sends the whole meal).
 export const mealInput = z.object({
   id: z.uuid().optional(),
   date: isoDate, // used when there's no eatenAt; otherwise the server derives it
   eatenAt: z.date().nullable(),
   slot: z.enum(MEAL_SLOTS, "Pick a meal"),
-  description: z.string().trim().min(1, "What did you have?").max(500),
+  description: z
+    .string()
+    .trim()
+    .min(1, "What did you have?")
+    .max(MEAL_DESCRIPTION_MAX),
   hasProtein: z.boolean().nullable(),
 });
 

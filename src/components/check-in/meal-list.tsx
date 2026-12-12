@@ -53,6 +53,8 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
   const [adding, setAdding] = useState<MealSlot | null>(null);
   // The last deleted meal, kept briefly so it can be undone.
   const [deleted, setDeleted] = useState<MealRow | null>(null);
+  // A save that failed after its editor had already closed (see MealEditor's commit).
+  const [lostSave, setLostSave] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -83,6 +85,21 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
           Log food
         </Button>
       </Group>
+
+      {lostSave && (
+        <Group gap="xs" wrap="nowrap" role="alert">
+          <Text size="sm" c="red" flex={1}>
+            {lostSave}
+          </Text>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            onClick={() => setLostSave(null)}
+          >
+            Dismiss
+          </Button>
+        </Group>
+      )}
 
       {SLOT_ORDER.map((slot) => {
         const inSlot = meals.filter((m) => m.slot === slot);
@@ -126,6 +143,7 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
                     setEditingId(null);
                     setDeleted(m);
                   }}
+                  onLostSave={setLostSave}
                 />
               ) : (
                 <MealLine
@@ -152,6 +170,7 @@ export function MealList({ date, meals, timeZone }: MealListProps) {
                 timeZone={timeZone}
                 onClose={() => setAdding((s) => (s === slot ? null : s))}
                 onDeleted={() => setAdding(null)}
+                onLostSave={setLostSave}
               />
             )}
             {undoHere && (
@@ -257,11 +276,14 @@ function MealEditor({
   timeZone,
   onClose,
   onDeleted,
+  onLostSave,
 }: {
   meal: MealDraft;
   timeZone: string;
   onClose: () => void;
   onDeleted: () => void;
+  /** A save failed after this editor was gone: the list shows it instead. */
+  onLostSave: (message: string) => void;
 }) {
   const router = useRouter();
   const isNew = !meal.id;
@@ -274,6 +296,15 @@ function MealEditor({
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const panel = useClickOutside(() => commit());
+  // A click elsewhere saves AND (on another row or "+") replaces this editor, so a
+  // save can fail after it's gone. Its error then has to show somewhere else.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true; // again after StrictMode's test unmount
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => input.current?.focus(), []);
 
@@ -307,7 +338,9 @@ function MealEditor({
       await router.invalidate();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save");
+      const message = e instanceof Error ? e.message : "Couldn't save";
+      if (mounted.current) setError(message);
+      else onLostSave(`Couldn't save “${text}”: ${message}`);
     } finally {
       busy.current = false;
     }

@@ -13,6 +13,11 @@ import env from "#/env";
 import { checkInInput } from "#/lib/zod-schemas/check-in";
 import { dayInput, isoDate } from "#/lib/zod-schemas/common";
 import { withDayEntries } from "./check-in.db";
+import {
+  legacyMeal,
+  legacyPending,
+  withLegacyMedication,
+} from "./legacy.db";
 import { authMiddleware } from "./middleware";
 
 /**
@@ -31,6 +36,7 @@ export const getCheckIn = createServerFn({ method: "GET" })
       healthEvents,
       meals,
       medications,
+      pending,
     ] = await Promise.all([
       db
         .select()
@@ -106,6 +112,8 @@ export const getCheckIn = createServerFn({ method: "GET" })
           ),
         )
         .orderBy(asc(medication.takenAt), asc(medication.createdAt)),
+
+      legacyPending(),
     ]);
 
     return {
@@ -113,9 +121,11 @@ export const getCheckIn = createServerFn({ method: "GET" })
       // The form shows/enters sleep times in this zone (same on server + browser).
       timeZone: env.APP_TIMEZONE,
       checkIn: checkInRows[0] ?? null,
+      // The old food text, shown read-only until the backfill has copied it (legacy.db.ts).
+      legacyMeal: legacyMeal(pending, checkInRows[0] ?? null),
       workouts,
       transactions,
-      healthEvents,
+      healthEvents: withLegacyMedication(pending, healthEvents),
       meals,
       medications,
     };

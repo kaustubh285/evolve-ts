@@ -52,6 +52,8 @@ export function MedicationList({
   const [adding, setAdding] = useState(false);
   // The last deleted dose, kept briefly so it can be undone.
   const [deleted, setDeleted] = useState<MedicationRow | null>(null);
+  // A save that failed after its editor had already closed (see MealList).
+  const [lostSave, setLostSave] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -90,6 +92,21 @@ export function MedicationList({
         </Button>
       </Group>
 
+      {lostSave && (
+        <Group gap="xs" wrap="nowrap" role="alert">
+          <Text size="sm" c="red" flex={1}>
+            {lostSave}
+          </Text>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            onClick={() => setLostSave(null)}
+          >
+            Dismiss
+          </Button>
+        </Group>
+      )}
+
       {medications.length === 0 && !deleted && !adding && (
         <Text size="sm" c="dimmed" px="xs" py={4}>
           nothing taken
@@ -108,6 +125,7 @@ export function MedicationList({
                 setEditingId(null);
                 setDeleted(m);
               }}
+              onLostSave={setLostSave}
             />
           ) : (
             <UnstyledButton
@@ -151,6 +169,7 @@ export function MedicationList({
             timeZone={timeZone}
             onClose={() => setAdding(false)}
             onDeleted={() => setAdding(false)}
+            onLostSave={setLostSave}
           />
         )}
         {deleted && (
@@ -181,11 +200,14 @@ function MedicationEditor({
   timeZone,
   onClose,
   onDeleted,
+  onLostSave,
 }: {
   medication: MedicationDraft;
   timeZone: string;
   onClose: () => void;
   onDeleted: () => void;
+  /** A save failed after this editor was gone: the list shows it instead. */
+  onLostSave: (message: string) => void;
 }) {
   const router = useRouter();
   const m = medication;
@@ -198,6 +220,14 @@ function MedicationEditor({
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const panel = useClickOutside(() => commit());
+  // See MealEditor: a save can fail after this editor is gone.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true; // again after StrictMode's test unmount
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => input.current?.focus(), []);
 
@@ -231,7 +261,9 @@ function MedicationEditor({
       await router.invalidate();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save");
+      const message = e instanceof Error ? e.message : "Couldn't save";
+      if (mounted.current) setError(message);
+      else onLostSave(`Couldn't save “${name.trim()}”: ${message}`);
     } finally {
       busy.current = false;
     }

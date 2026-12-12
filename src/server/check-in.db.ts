@@ -8,10 +8,31 @@
 // So a check-in and these entries "belong together" when user + date match,
 // and any of them can exist without the others.
 
-import { db } from "#/db";
-import type { checkIn } from "#/db/schema";
+import { sql } from "drizzle-orm";
+import { db, type Tx } from "#/db";
+import { checkIn } from "#/db/schema";
+import { legacyMeal, legacyPending, withLegacyMedication } from "./legacy.db";
 
 type CheckInRow = typeof checkIn.$inferSelect;
+
+/**
+ * Makes sure the day has a check-in (an empty one if not), so a day where only food or
+ * medication was logged still shows in the check-in list and counts in the week's stats:
+ * those list check-in rows, and attach meals / medications to them by date.
+ */
+export async function ensureCheckIn(
+  exec: typeof db | Tx,
+  userId: string,
+  date: string,
+) {
+  await exec
+    .insert(checkIn)
+    .values({ userId, date })
+    .onConflictDoNothing({
+      target: [checkIn.userId, checkIn.date],
+      where: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
+    });
+}
 
 /** Pick dates by a range or an explicit list. */
 type DateFilter = { from: string; to: string } | { dates: string[] };
@@ -87,10 +108,8 @@ export async function withDayEntries(
   checkIns: CheckInRow[],
   filter: DateFilter,
 ) {
-  const { workouts, healthEvents, meals, medications } = await entriesOn(
-    userId,
-    filter,
-  );
+  const [{ workouts, healthEvents, meals, medications }, pending] =
+    await Promise.all([entriesOn(userId, filter), legacyPending()]);
 
   const byDate = <T extends { date: string }>(rows: T[]) => {
     const map = new Map<string, T[]>();
@@ -99,12 +118,13 @@ export async function withDayEntries(
     return map;
   };
   const workoutsByDate = byDate(workouts);
-  const healthByDate = byDate(healthEvents);
+  const healthByDate = byDate(withLegacyMedication(pending, healthEvents));
   const mealsByDate = byDate(meals);
   const medicationsByDate = byDate(medications);
 
   return checkIns.map((c) => ({
     ...c,
+    legacyMeal: legacyMeal(pending, c),
     workouts: workoutsByDate.get(c.date) ?? [],
     healthEvents: healthByDate.get(c.date) ?? [],
     meals: mealsByDate.get(c.date) ?? [],

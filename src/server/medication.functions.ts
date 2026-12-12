@@ -6,6 +6,7 @@ import env from "#/env";
 import { dateInZone } from "#/lib/dates";
 import { idInput } from "#/lib/zod-schemas/common";
 import { medicationInput } from "#/lib/zod-schemas/medication";
+import { ensureCheckIn } from "./check-in.db";
 import { authMiddleware } from "./middleware";
 
 /** Create (no id) or update (with id) one dose. */
@@ -22,27 +23,32 @@ export const saveMedication = createServerFn({ method: "POST" })
         : rest.date,
     };
 
-    if (!id) {
-      const [created] = await db
-        .insert(medication)
-        .values({ ...fields, userId })
-        .returning();
-      return created;
-    }
+    // With the day's check-in (see ensureCheckIn), also when an edit moves it to another day.
+    return db.transaction(async (tx) => {
+      if (!id) {
+        const [created] = await tx
+          .insert(medication)
+          .values({ ...fields, userId })
+          .returning();
+        await ensureCheckIn(tx, userId, fields.date);
+        return created;
+      }
 
-    const [updated] = await db
-      .update(medication)
-      .set(fields) // updatedAt is bumped by $onUpdate here (plain update)
-      .where(
-        and(
-          eq(medication.id, id),
-          eq(medication.userId, userId),
-          isNull(medication.deletedAt),
-        ),
-      )
-      .returning();
-    if (!updated) throw new Error("Medication not found");
-    return updated;
+      const [updated] = await tx
+        .update(medication)
+        .set(fields) // updatedAt is bumped by $onUpdate here (plain update)
+        .where(
+          and(
+            eq(medication.id, id),
+            eq(medication.userId, userId),
+            isNull(medication.deletedAt),
+          ),
+        )
+        .returning();
+      if (!updated) throw new Error("Medication not found");
+      await ensureCheckIn(tx, userId, fields.date);
+      return updated;
+    });
   });
 
 /** Soft delete: sets deletedAt, so every read (which filters deletedAt IS NULL) stops seeing it. */

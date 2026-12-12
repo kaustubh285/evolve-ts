@@ -39,6 +39,8 @@ type CheckInFormProps = {
 	/** Same-day meals (own table, each saves on its own). */
 	meals: MealRow[];
 	medications: MedicationRow[];
+	/** The old food text, set by the server only until the backfill has copied it into meals. */
+	legacyMeal?: string | null;
 };
 
 const MODAL_TITLES: Record<DayEntryModal["kind"], string> = {
@@ -62,6 +64,7 @@ export function CheckInForm({
 	healthEvents,
 	meals,
 	medications,
+	legacyMeal,
 }: CheckInFormProps) {
 	const router = useRouter();
 	const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -204,6 +207,13 @@ export function CheckInForm({
 						<SleepFields />
 					</FormSection>
 					<FormSection title="Food">
+						{legacyMeal && (
+							// Read-only: it's being moved into meals, so adding it again would duplicate it.
+							<Text size="sm" c="dimmed" style={{ whiteSpace: "pre-line" }}>
+								From the old food log (moving into the meals below soon):{" "}
+								{legacyMeal}
+							</Text>
+						)}
 						<MealList date={date} meals={meals} timeZone={timeZone} />
 					</FormSection>
 					<FormSection title="Medication" description="Anything taken today">

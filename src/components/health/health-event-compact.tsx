@@ -1,11 +1,15 @@
 import { Card, Group, Stack, Text } from "@mantine/core";
+import { Pill } from "lucide-react";
 import { LinkCard } from "#/components/links";
 import type { healthEvent } from "#/db/schema";
 import { dateInZone, formatIso, timeInZone } from "#/lib/dates";
 import { healthEventLabel } from "#/lib/zod-schemas/health-event";
 import { severityBand } from "./severity-picker";
 
-export type HealthEventRow = typeof healthEvent.$inferSelect;
+export type HealthEventRow = typeof healthEvent.$inferSelect & {
+  /** The old medication text, set by the server only until the backfill has copied it. */
+  legacyMedication?: string | null;
+};
 
 type HealthEventCompactProps = {
   event: HealthEventRow;
@@ -65,6 +69,19 @@ export function HealthEventCompact({
         {formatIso(e.date)}
         {when && ` · ${when}`}
       </Text>
+      {e.legacyMedication && (
+        <Group gap={6} wrap="nowrap">
+          <Text c="dimmed" display="flex" aria-hidden>
+            <Pill size={16} />
+          </Text>
+          <Text size="sm" lineClamp={1}>
+            <Text span size="sm" c="dimmed">
+              Took{" "}
+            </Text>
+            {e.legacyMedication}
+          </Text>
+        </Group>
+      )}
       {e.notes && (
         <Text size="sm" c="dimmed" lineClamp={2}>
           {e.notes}

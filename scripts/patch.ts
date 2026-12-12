@@ -2,9 +2,14 @@
 // (scripts/start.sh); locally: `bun run patches`.
 //
 // A patch is a file in src/patches/ named NNNN-what-it-does.ts that default-exports
-// `async (tx: Tx) => void`. Every patch not yet in the `patches` table runs, in name
-// order, inside its own transaction together with its row in `patches` — so it either
+// `async (tx: Tx, prepared) => void`. Every patch not yet in the `patches` table runs, in
+// name order, inside its own transaction together with its row in `patches` — so it either
 // fully applies and is recorded, or neither (and it's retried next run).
+//
+// Slow work (e.g. AI calls) goes in an optional `export async function prepare()`, which
+// runs first, OUTSIDE the transaction, and must only read. Its result is passed to the
+// default export as `prepared`. So no transaction stays open across network calls, and
+// the write itself is quick.
 //
 // In the Docker image each patch is bundled on its own into PATCHES_DIR as NNNN-….mjs,
 // so the names here match the src/ file names without their extension.
@@ -39,9 +44,11 @@ if (todo.length === 0) {
 for (const { name, file } of todo) {
   const started = Date.now();
   try {
-    const mod: { default: (tx: Tx) => Promise<void> } = await import(
-      pathToFileURL(path.resolve(dir, file)).href
-    );
+    const mod: {
+      default: (tx: Tx, prepared: unknown) => Promise<void>;
+      prepare?: () => Promise<unknown>;
+    } = await import(pathToFileURL(path.resolve(dir, file)).href);
+    const prepared = mod.prepare ? await mod.prepare() : undefined;
     const ran = await db.transaction(async (tx) => {
       // Claim it first. If another runner got there, the insert waits for it, then
       // conflicts and returns nothing → skip instead of running the patch twice.
@@ -51,7 +58,7 @@ for (const { name, file } of todo) {
         .onConflictDoNothing()
         .returning();
       if (!claimed) return false;
-      await mod.default(tx);
+      await mod.default(tx, prepared);
       return true;
     });
     console.log(
