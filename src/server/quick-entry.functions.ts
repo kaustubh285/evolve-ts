@@ -24,8 +24,11 @@ export const previewQuickEntry = createServerFn({ method: "POST" })
       date: isoDate.optional(),
     }),
   )
-  .handler(({ data }) =>
-    parseQuickEntry(data.text, { defaultDate: data.date }),
+  .handler(({ data, context: { userId } }) =>
+    parseQuickEntry(data.text, {
+      defaultDate: data.date,
+      observability: { feature: "quick-entry-parse", distinctId: userId },
+    }),
   );
 
 /**

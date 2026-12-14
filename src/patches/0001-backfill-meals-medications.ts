@@ -34,16 +34,14 @@ import { healthEventLabel } from "#/lib/zod-schemas/health-event";
 import { MEAL_DESCRIPTION_MAX } from "#/lib/zod-schemas/meal";
 import { MEDICATION_NAME_MAX } from "#/lib/zod-schemas/medication";
 import { ensureCheckIn } from "#/server/check-in.db";
-import {
-  parseQuickEntry,
-  QuickEntryParseError,
-} from "#/server/quick-entry.ai";
+import { parseQuickEntry, QuickEntryParseError } from "#/server/quick-entry.ai";
 
 type CheckInRow = typeof checkIn.$inferSelect;
 type Parse = (
   text: string,
   date: string,
   context: string,
+  userId: string,
 ) => Promise<ResolvedQuickEntry[]>;
 
 /** Each day with old food text, and what the parser made of it (null = unusable answer). */
@@ -80,7 +78,7 @@ function contextFor(day: CheckInRow) {
 async function parseDay(day: CheckInRow, parse: Parse) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      return await parse(day.meal ?? "", day.date, contextFor(day));
+      return await parse(day.meal ?? "", day.date, contextFor(day), day.userId);
     } catch (e) {
       // API errors (no key, outage) fail the whole patch: nothing is written yet.
       if (!(e instanceof QuickEntryParseError)) throw e;
@@ -149,7 +147,7 @@ export function shortName(text: string, max = MEDICATION_NAME_MAX) {
 export async function prepare(parse?: Parse): Promise<Prepared> {
   const run =
     parse ??
-    ((text, date, context) =>
+    ((text, date, context, userId) =>
       parseQuickEntry(text, {
         // "Now" = the end of that day, so "yesterday" etc. resolve from that day.
         now: zonedDateTime(date, "23:59", env.APP_TIMEZONE),
@@ -157,6 +155,7 @@ export async function prepare(parse?: Parse): Promise<Prepared> {
         inferFromNow: false,
         context,
         requestOptions: { timeout: 30_000, maxRetries: 4 },
+        observability: { feature: "meal-backfill-parse", distinctId: userId },
       }));
 
   const days = await db

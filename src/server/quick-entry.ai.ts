@@ -5,7 +5,6 @@
 // Haiku only does the understanding (Hinglish, "just woke up", which meal).
 // Dates/timezones are resolved in code: see resolveQuickEntry in #/lib/quick-entry.
 
-import Anthropic from "@anthropic-ai/sdk";
 import env from "#/env";
 import { dateInZone, formatIso, timeInZone } from "#/lib/dates";
 import {
@@ -13,16 +12,9 @@ import {
   type ResolvedQuickEntry,
   resolveQuickEntry,
 } from "#/lib/quick-entry";
+import { callClaude } from "./ai";
 
 const MODEL = "claude-haiku-4-5-20251001";
-
-// Created on first use, so a missing key only breaks quick entry, not app startup.
-let client: Anthropic | undefined;
-function anthropic() {
-  if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
-  client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  return client;
-}
 
 /** The model answered, but not with something usable (not JSON, or the wrong shape). */
 export class QuickEntryParseError extends Error {}
@@ -41,6 +33,12 @@ type ParseOptions = {
   context?: string;
   /** Per-call limits, e.g. for the backfill. Defaults are the SDK's. */
   requestOptions?: { timeout?: number; maxRetries?: number };
+  /**
+   * Required, so every caller decides: which feature this parse is for, and the
+   * user it's for (internal id), in PostHog. Always "high" sensitivity: entries are
+   * about the user's health. false = don't record (evals).
+   */
+  observability: { feature: string; distinctId?: string } | false;
 };
 
 /**
@@ -57,7 +55,8 @@ export async function parseQuickEntry(
     inferFromNow,
     context,
     requestOptions,
-  }: ParseOptions = {},
+    observability,
+  }: ParseOptions,
 ): Promise<ResolvedQuickEntry[]> {
   const today = dateInZone(now, timeZone);
   // Logging for a past day (spotlight opened from that day's page) vs. today.
@@ -108,16 +107,20 @@ RULES:
 - Never invent details that aren't in the entry.
 - Return [] if there's nothing to log.`;
 
-  const response = await anthropic().messages.create(
-    {
+  const response = await callClaude({
+    feature: observability ? observability.feature : "untracked",
+    sensitivity: "high",
+    distinctId: observability ? observability.distinctId : undefined,
+    track: observability !== false,
+    request: {
       model: MODEL,
       max_tokens: 1024,
       system:
         "You are a structured data extractor for a personal day-tracking app. Output valid JSON only, no markdown fences.",
       messages: [{ role: "user", content: prompt }],
     },
-    requestOptions,
-  );
+    options: requestOptions,
+  });
 
   const raw = response.content
     .filter((b) => b.type === "text")
@@ -131,7 +134,9 @@ RULES:
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new QuickEntryParseError(`Quick entry: model returned non-JSON: ${raw}`);
+    throw new QuickEntryParseError(
+      `Quick entry: model returned non-JSON: ${raw}`,
+    );
   }
 
   // Models sometimes write `"date": null` instead of leaving it out.
@@ -144,7 +149,9 @@ RULES:
     : json;
 
   if (!Array.isArray(withoutNulls)) {
-    throw new QuickEntryParseError(`Quick entry: expected a JSON array, got: ${raw}`);
+    throw new QuickEntryParseError(
+      `Quick entry: expected a JSON array, got: ${raw}`,
+    );
   }
   // Each item on its own: one bad item (an impossible value, often from text trying
   // to steer the model) is dropped and logged, without losing the good ones.
