@@ -20,7 +20,8 @@
 		"db:push": "drizzle-kit push",
 		"db:pull": "drizzle-kit pull",
 		"db:studio": "drizzle-kit studio",
-		"patches": "bun scripts/patch.ts"
+		"patches": "bun scripts/patch.ts",
+		"evals": "bun evals/quick-entry.eval.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.16.0",
@@ -28,6 +29,7 @@
 		"@mantine/dates": "^9.8.0",
 		"@mantine/form": "^9.7.4",
 		"@mantine/hooks": "^9.7.4",
+		"@posthog/ai": "8.24.1",
 		"@tanstack/react-devtools": "0.10.13",
 		"@tanstack/react-query": "5.104.5",
 		"@tanstack/react-query-devtools": "5.104.5",
@@ -44,6 +46,7 @@
 		"lucide-react": "^0.577.0",
 		"nitro": "3.0.260610-beta",
 		"pg": "^8.16.3",
+		"posthog-node": "6.7.0",
 		"react": "^19.2.0",
 		"react-dom": "^19.2.0",
 		"zod": "^4.3.6"

@@ -19,6 +19,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { db, type Tx } from "#/db";
 import { patches } from "#/db/schema";
+import { flushAiEvents } from "#/server/ai";
 
 const dir = process.env.PATCHES_DIR ?? "./src/patches";
 // Only NNNN-name files are patches; anything else in the folder (README, helpers) isn't.
@@ -70,7 +71,11 @@ for (const { name, file } of todo) {
     // Rolled back, so not recorded: it runs again next time. Stop here — later
     // patches may depend on this one. start.sh still starts the app.
     console.error(`[patch] ${name} FAILED, will retry next run:`, e);
+    await flushAiEvents();
     process.exit(1);
   }
 }
+// Patches may call AI: send those events before exiting. Done here, once, not in each
+// patch — flushing stops the shared PostHog client for the rest of the run.
+await flushAiEvents();
 process.exit(0); // the pg pool would otherwise keep the process alive

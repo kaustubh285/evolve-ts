@@ -51,6 +51,11 @@ const EnvSchema = z.object({
   ),
   // OPTIONAL
   ANTHROPIC_API_KEY: z.string().optional(),
+  // AI observability (src/server/ai.ts). No key → nothing is sent to PostHog.
+  POSTHOG_API_KEY: z.string().optional(),
+  POSTHOG_HOST: z.url().default("https://eu.i.posthog.com"), // EU cloud
+  // How this app is named on PostHog events. Default: the package.json name.
+  APP_NAME: z.string().min(1).optional(),
   NOT_BULBUL: z.string().optional(),
   // Obscure secret segment for the unauthenticated /cron/:secret/* endpoints the rpi hits.
   CRON_SECRET: z.string().min(1).optional(),
