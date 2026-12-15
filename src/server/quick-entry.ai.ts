@@ -34,6 +34,12 @@ type ParseOptions = {
   /** Per-call limits, e.g. for the backfill. Defaults are the SDK's. */
   requestOptions?: { timeout?: number; maxRetries?: number };
   /**
+   * true = any invalid item makes the whole answer unusable (QuickEntryParseError),
+   * for callers that must not lose part of the text (the backfill). Default: an
+   * invalid item is dropped on its own and the rest are returned.
+   */
+  strict?: boolean;
+  /**
    * Required, so every caller decides: which feature this parse is for, and the
    * user it's for (internal id), in PostHog. Always "high" sensitivity: entries are
    * about the user's health. false = don't record (evals).
@@ -44,7 +50,7 @@ type ParseOptions = {
 /**
  * Returns the changes to make, or [] when there's nothing to log.
  * Throws when the model call fails (an Anthropic API error) or returns something
- * unusable (QuickEntryParseError).
+ * unusable (QuickEntryParseError; with `strict`, that includes any invalid item).
  */
 export async function parseQuickEntry(
   text: string,
@@ -55,6 +61,7 @@ export async function parseQuickEntry(
     inferFromNow,
     context,
     requestOptions,
+    strict = false,
     observability,
   }: ParseOptions,
 ): Promise<ResolvedQuickEntry[]> {
@@ -154,13 +161,22 @@ RULES:
     );
   }
   // Each item on its own: one bad item (an impossible value, often from text trying
-  // to steer the model) is dropped and logged, without losing the good ones.
+  // to steer the model) is dropped and logged, without losing the good ones. Unless
+  // strict: then the whole answer is unusable, so the caller can retry or fall back.
   const actions = withoutNulls.flatMap((item) => {
     const result = quickEntryAction.safeParse(item);
     if (result.success) return [result.data];
-    console.warn(
-      `[quick-entry] dropped invalid item ${JSON.stringify(item)}: ${result.error.issues.map((i) => i.message).join("; ")}`,
-    );
+    // Only the kind and what's wrong: the item itself is the user's health data.
+    const kind = typeof item.kind === "string" ? item.kind.slice(0, 20) : "?";
+    const problems = result.error.issues
+      .map((i) => `${i.path.join(".") || "item"}: ${i.message}`)
+      .join("; ");
+    if (strict) {
+      throw new QuickEntryParseError(
+        `Quick entry: invalid ${kind} item: ${problems}`,
+      );
+    }
+    console.warn(`[quick-entry] dropped invalid ${kind} item: ${problems}`);
     return [];
   });
   return resolveQuickEntry(actions, { now, timeZone, defaultDate });

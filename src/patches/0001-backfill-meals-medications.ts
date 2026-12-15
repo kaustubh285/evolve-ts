@@ -155,6 +155,9 @@ export async function prepare(parse?: Parse): Promise<Prepared> {
         inferFromNow: false,
         context,
         requestOptions: { timeout: 30_000, maxRetries: 4 },
+        // An answer with any invalid item is unusable: retried, then kept as the
+        // original text, instead of silently writing only the valid part.
+        strict: true,
         observability: { feature: "meal-backfill-parse", distinctId: userId },
       }));
 
