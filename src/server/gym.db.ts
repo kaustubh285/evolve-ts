@@ -1,18 +1,18 @@
-// Server-only DB helpers for D-Terra (code name "gym").
-// Only import this from inside handlers or patches (see workout.db.ts for why).
+// Server-only DB helpers for D-Terra (code name "gym"): the library, Strong import, and
+// the backfill from the old tables. The logger's own helpers are in gym-session.db.ts.
+// Only import this from inside handlers or patches: top-level imports in a
+// *.functions.ts file ship to the browser, and #/db (pg, dotenv) crashes it there.
 //
-// The mirror: until T2 moves the UI over, the old `workout` / `workout_set` tables stay
-// the ones D-Sol, Home and the Workouts page read. Every write to them (Strong import,
-// the old form, delete) also calls mirrorWorkout / deleteMirroredSession in the same
-// transaction, so gym_* always holds the same history. Patch 0002 ran it once for
-// everything logged before. Remove the mirror in T2.
+// Since T2 nothing reads or writes the old `workout` / `workout_set` tables. Patch 0002
+// copied their history into gym_* with mirrorWorkout (in T1 it also ran on every save,
+// "the mirror"; T2 removed those calls). Dropping the old tables is a later migration.
 //
 // The library: every catalog exercise (lib/gym/exercise-mapping.ts) is a gym_exercise
 // row for each user, logged or not, so the coach and the logger can pick it by id.
 // ensureCatalogExercises adds any that are missing (patch 0002, and each library load).
 
-import { and, eq, isNull, sql } from "drizzle-orm";
-import type { Tx } from "#/db";
+import { and, eq, isNull, max, ne, sql } from "drizzle-orm";
+import { db, type Tx } from "#/db";
 import {
   gymExercise,
   gymSession,
@@ -30,6 +30,7 @@ import {
   legacyCardioSet,
   nameKey,
 } from "#/lib/gym/legacy";
+import type { GymTrackingType } from "#/lib/zod-schemas/gym";
 
 type WorkoutRow = typeof workout.$inferSelect;
 type ExerciseRow = typeof gymExercise.$inferSelect;
@@ -151,9 +152,123 @@ export async function ensureCatalogExercises(tx: Tx, userId: string) {
 }
 
 /**
- * Writes one old workout (and its sets) into gym_* as a submitted session.
+ * A new exercise from the logger (name and tracking type only), with the phone's id.
+ * If the name is already in the library (any case), that exercise comes back instead,
+ * with its own id. A catalog name gets the catalog's details and tracking type.
+ */
+export async function createExerciseRow(
+  tx: Tx,
+  userId: string,
+  input: { id: string; name: string; trackingType: GymTrackingType },
+): Promise<ExerciseRow> {
+  const entry = catalogEntry(input.name);
+  const [created] = await tx
+    .insert(gymExercise)
+    .values({
+      id: input.id,
+      userId,
+      name: entry?.name ?? cleanName(input.name),
+      trackingType: entry?.trackingType ?? input.trackingType,
+      source: entry?.source ?? null,
+      externalId: entry?.externalId ?? null,
+      instructions: entry?.instructions ?? [],
+      images: entry?.images ?? [],
+    })
+    // The id (a resend) or the (user, lower(name)) index (name taken): use that one.
+    .onConflictDoNothing()
+    .returning();
+  if (created) return created;
+  return findOrCreateExercise(tx, userId, input.name, []);
+}
+
+/** Each exercise's most recent date in a started or finished session. */
+export async function lastUsedDates(userId: string) {
+  const rows = await db
+    .select({
+      exerciseId: gymSessionItem.exerciseId,
+      last: max(gymSession.date),
+    })
+    .from(gymSessionItem)
+    .innerJoin(gymSession, eq(gymSession.id, gymSessionItem.sessionId))
+    .where(
+      and(
+        eq(gymSession.userId, userId),
+        isNull(gymSession.deletedAt),
+        isNull(gymSessionItem.deletedAt),
+        ne(gymSession.status, "draft"),
+      ),
+    )
+    .groupBy(gymSessionItem.exerciseId);
+  return new Map(rows.map((r) => [r.exerciseId, r.last]));
+}
+
+type SessionFields = Omit<
+  typeof gymSession.$inferInsert,
+  "id" | "userId" | "createdAt" | "updatedAt"
+>;
+
+/**
+ * Writes finished history (old workout sets, or a Strong import) under a session: one
+ * item per run of the same exercise, every set finished at `completedAt` (history has no
+ * per-set time). Creates exercises that are new. Expects the session to have no items.
+ */
+async function writeHistoryItems(
+  tx: Tx,
+  userId: string,
+  sessionId: string,
+  items: { name: string; sets: LegacySet[] }[],
+  completedAt: Date | null,
+) {
+  if (items.length === 0) return { items: 0, sets: 0 };
+
+  // One exercise per distinct name (by nameKey, so "Chest Fly" and "chest fly" are one),
+  // its tracking type judged from all its sets here. First spelling seen wins.
+  const names = new Map<string, string>();
+  for (const i of items)
+    if (!names.has(nameKey(i.name))) names.set(nameKey(i.name), i.name);
+  const exerciseIds = new Map<string, string>();
+  for (const name of byName(names.values())) {
+    const key = nameKey(name);
+    const allSets = items
+      .filter((i) => nameKey(i.name) === key)
+      .flatMap((i) => i.sets);
+    const ex = await findOrCreateExercise(tx, userId, name, allSets);
+    exerciseIds.set(key, ex.id);
+  }
+
+  // Ids made here (not by the DB) so sets can point at their item without relying on
+  // the order of RETURNING rows.
+  const itemRows = items.map((item, position) => ({
+    id: crypto.randomUUID(),
+    sessionId,
+    exerciseId: exerciseIds.get(nameKey(item.name)) as string,
+    position,
+    status: "done" as const,
+  }));
+  await tx.insert(gymSessionItem).values(itemRows);
+
+  const setRows = items.flatMap((item, i) =>
+    item.sets.map((s, position) => ({
+      itemId: itemRows[i].id,
+      position,
+      weightKg: s.weightKg,
+      reps: s.reps,
+      distanceM: s.distanceM,
+      durationSec: s.durationSec,
+      rpe: s.rpe,
+      completedAt,
+    })),
+  );
+  if (setRows.length) await tx.insert(gymSet).values(setRows);
+  return { items: itemRows.length, sets: setRows.length };
+}
+
+/**
+ * Writes one old workout (and its sets) into gym_* as a submitted session. Used by patch
+ * 0002 (and by the T1 mirror on every save, until T2). Keeps its T1 name so the patch,
+ * which has already run, isn't edited.
  * Safe to run again: the session is found by `legacyWorkoutId` and its items and sets
- * are replaced, the same "replace the children" approach as saveWorkout.
+ * are replaced.
  */
 export async function mirrorWorkout(
   tx: Tx,
@@ -170,6 +285,7 @@ export async function mirrorWorkout(
     durationMin: row.durationMin,
     quality: row.quality,
     notes: row.notes,
+    sourceUrl: row.sourceUrl,
     status: "submitted" as const,
     source: "manual" as const,
     deletedAt: null,
@@ -203,64 +319,53 @@ export async function mirrorWorkout(
     if (!items.some((i) => nameKey(i.name) === nameKey(name)))
       items.push({ name, sets: [cardio] });
   }
-  if (items.length === 0) return { sessionId: session.id, items: 0, sets: 0 };
 
-  // One exercise per distinct name (by nameKey, so "Chest Fly" and "chest fly" are one),
-  // its tracking type judged from all its sets here. First spelling seen wins.
-  const names = new Map<string, string>();
-  for (const i of items)
-    if (!names.has(nameKey(i.name))) names.set(nameKey(i.name), i.name);
-  const exerciseIds = new Map<string, string>();
-  for (const name of byName(names.values())) {
-    const key = nameKey(name);
-    const allSets = items
-      .filter((i) => nameKey(i.name) === key)
-      .flatMap((i) => i.sets);
-    const ex = await findOrCreateExercise(tx, row.userId, name, allSets);
-    exerciseIds.set(key, ex.id);
-  }
-
-  // Ids made here (not by the DB) so sets can point at their item without relying on
-  // the order of RETURNING rows.
-  const itemRows = items.map((item, position) => ({
-    id: crypto.randomUUID(),
-    sessionId: session.id,
-    exerciseId: exerciseIds.get(nameKey(item.name)) as string,
-    position,
-    status: "done" as const,
-  }));
-  await tx.insert(gymSessionItem).values(itemRows);
-
-  const setRows = items.flatMap((item, i) =>
-    item.sets.map((s, position) => ({
-      itemId: itemRows[i].id,
-      position,
-      weightKg: s.weightKg,
-      reps: s.reps,
-      distanceM: s.distanceM,
-      durationSec: s.durationSec,
-      rpe: s.rpe,
-      completedAt: row.startedAt, // history has no per-set time
-    })),
+  const written = await writeHistoryItems(
+    tx,
+    row.userId,
+    session.id,
+    items,
+    row.startedAt,
   );
-  await tx.insert(gymSet).values(setRows);
-
-  return {
-    sessionId: session.id,
-    items: itemRows.length,
-    sets: setRows.length,
-  };
+  return { sessionId: session.id, ...written };
 }
 
-/** Soft-deletes the session mirroring this old workout (if any). */
-export async function deleteMirroredSession(tx: Tx, workoutId: string) {
-  await tx
-    .update(gymSession)
-    .set({ deletedAt: new Date() })
-    .where(
-      and(
-        eq(gymSession.legacyWorkoutId, workoutId),
-        isNull(gymSession.deletedAt),
-      ),
-    );
+/**
+ * One Strong workout → a submitted session, unless one with the same Strong link is
+ * already there (then null). ON CONFLICT DO NOTHING on the (user, sourceUrl) partial
+ * unique index makes that atomic, so even a double-click can't create two copies.
+ */
+export async function importSession(
+  tx: Tx,
+  userId: string,
+  fields: Pick<
+    SessionFields,
+    "date" | "title" | "startedAt" | "durationMin" | "notes" | "sourceUrl"
+  >,
+  sets: LegacySet[],
+) {
+  const [session] = await tx
+    .insert(gymSession)
+    .values({
+      ...fields,
+      userId,
+      status: "submitted",
+      source: "manual",
+      submittedAt: new Date(),
+    })
+    .onConflictDoNothing({
+      target: [gymSession.userId, gymSession.sourceUrl],
+      // Must match the index's WHERE, or Postgres can't use it.
+      where: sql`${gymSession.deletedAt} is null and ${gymSession.sourceUrl} is not null`,
+    })
+    .returning({ id: gymSession.id });
+  if (!session) return null;
+  await writeHistoryItems(
+    tx,
+    userId,
+    session.id,
+    groupSetsIntoItems(sets),
+    fields.startedAt ?? null,
+  );
+  return session;
 }

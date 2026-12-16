@@ -10,6 +10,7 @@
 
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   check,
   index,
   integer,
@@ -90,8 +91,11 @@ export const gymSession = pgTable(
     quality: integer(), // 1–5
     notes: text(),
 
-    // The old `workout` row this session mirrors (Strong imports and the old form).
-    // Goes away with the mirror in T2.
+    // Where it was imported from (Strong share link). Lets a re-paste skip duplicates.
+    sourceUrl: text(),
+
+    // The old `workout` row this session was copied from (patch 0002 and the T1 mirror).
+    // Nothing writes it since T2. Goes away when the old tables are dropped.
     legacyWorkoutId: uuid().references(() => workout.id, {
       onDelete: "set null",
     }),
@@ -101,6 +105,10 @@ export const gymSession = pgTable(
     uniqueIndex("gym_session_legacy_workout_uq")
       .on(t.legacyWorkoutId)
       .where(sql`${t.legacyWorkoutId} is not null`),
+    // Partial: deleting an imported session allows importing it again.
+    uniqueIndex("gym_session_user_source_url_uq")
+      .on(t.userId, t.sourceUrl)
+      .where(sql`${t.deletedAt} is null and ${t.sourceUrl} is not null`),
     check("gym_session_duration_positive", sql`${t.durationMin} > 0`),
     check("gym_session_quality_range", sql`${t.quality} between 1 and 5`),
   ],
@@ -125,7 +133,12 @@ export const gymSessionItem = pgTable(
       .references(() => gymExercise.id, { onDelete: "no action" }),
 
     position: integer().notNull(), // order within the session
+    // Default stays "done" (history rows). The logger always sets it: see GYM_ITEM_STATUSES.
     status: gymItemStatus().notNull().default("done"),
+    // A swap: the item this one replaced (that one has status "swapped").
+    replacesItemId: uuid().references((): AnyPgColumn => gymSessionItem.id, {
+      onDelete: "set null",
+    }),
     skipReason: text(),
     coachNote: text(),
   },

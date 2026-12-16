@@ -4,13 +4,14 @@ import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FormSection } from "#/components/form-section";
+import {
+  SessionCompact,
+  type SessionWithItems,
+} from "#/components/gym/session-compact";
 import type { HealthEventRow } from "#/components/health/health-event-compact";
 import { HealthEventDetail } from "#/components/health/health-event-detail";
 import { HealthEventForm } from "#/components/health/health-event-form";
 import { LinkActionIcon, LinkButton } from "#/components/links";
-import type { WorkoutWithSets } from "#/components/workout/workout-compact";
-import { WorkoutDetail } from "#/components/workout/workout-detail";
-import { WorkoutForm } from "#/components/workout/workout-form";
 import { addDays, formatIso, todayIso } from "#/lib/dates";
 import { checkInInput } from "#/lib/zod-schemas/check-in";
 import { saveCheckIn } from "#/server/check-in.functions";
@@ -34,7 +35,7 @@ type CheckInFormProps = {
   /** Zone the sleep times are shown in (from getCheckIn). */
   timeZone: string;
   /** Same-day workouts and health events (linked by date, from getCheckIn). */
-  workouts: WorkoutWithSets[];
+  workouts: SessionWithItems[];
   healthEvents: HealthEventRow[];
   /** Same-day meals (own table, each saves on its own). */
   meals: MealRow[];
@@ -44,7 +45,6 @@ type CheckInFormProps = {
 };
 
 const MODAL_TITLES: Record<DayEntryModal["kind"], string> = {
-  "add-workout": "Add workout",
   "add-health": "Log health event",
   workout: "Workout",
   health: "Health event",
@@ -131,7 +131,7 @@ export function CheckInForm({
   // For every link that leaves this form (day arrows, add workout, log health event):
   // with unsaved edits, hold the navigation, save first, and only follow the link
   // if saving worked — invalid fields keep you here instead of losing the edits.
-  async function saveThenFollow(e: React.MouseEvent) {
+  async function saveThenFollow(e: React.MouseEvent<HTMLAnchorElement>) {
     if (!form.isDirty()) return; // nothing to save → plain link
     const href = e.currentTarget.getAttribute("href");
     if (!href) return;
@@ -227,7 +227,9 @@ export function CheckInForm({
             {/* Between steps and notes. */}
             <HealthFields>
               <DayEntries
+                date={date}
                 workouts={workouts}
+                onLeave={saveThenFollow}
                 healthEvents={healthEvents}
                 timeZone={timeZone}
                 onOpen={setModal}
@@ -249,9 +251,6 @@ export function CheckInForm({
         size="lg"
         // fullScreen={isMobile}
       >
-        {modal?.kind === "add-workout" && (
-          <WorkoutForm date={date} timeZone={timeZone} onDone={closeModal} />
-        )}
         {modal?.kind === "add-health" && (
           <HealthEventForm
             date={date}
@@ -260,21 +259,24 @@ export function CheckInForm({
           />
         )}
         {modal?.kind === "workout" && (
-          <WorkoutDetail
-            workout={modal.workout}
-            timeZone={timeZone}
-            onDone={closeModal}
-            extraActions={
+          // Read-only here: editing and deleting happen in D-Terra.
+          <Stack gap="md">
+            <SessionCompact
+              session={modal.workout}
+              timeZone={timeZone}
+              link={false}
+              maxExercises={Number.POSITIVE_INFINITY}
+            />
+            <Group justify="flex-end">
               <LinkButton
-                to="/workout/$date"
-                params={{ date }}
-                variant="subtle"
+                to="/gym/session/$id"
+                params={{ id: modal.workout.id }}
                 onClick={saveThenFollow}
               >
-                Day page
+                Open in D-Terra
               </LinkButton>
-            }
-          />
+            </Group>
+          </Stack>
         )}
         {modal?.kind === "health" && (
           <HealthEventDetail

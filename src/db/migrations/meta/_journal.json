@@ -64,6 +64,13 @@
       "when": 1797418953127,
       "tag": "0008_d_terra_gym",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797438090386,
+      "tag": "0009_d_terra_logger",
+      "breakpoints": true
     }
   ]
 }

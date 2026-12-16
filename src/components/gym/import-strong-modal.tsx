@@ -13,11 +13,11 @@ import { useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { formatIso } from "#/lib/dates";
 import { parseStrongExport } from "#/lib/strong-import";
-import { importStrongWorkouts } from "#/server/workout.functions";
+import { importStrongWorkouts } from "#/server/gym.functions";
 
 type ImportResult = Awaited<ReturnType<typeof importStrongWorkouts>>;
 
-type ImportWorkoutModalProps = {
+type ImportStrongModalProps = {
   opened: boolean;
   onClose: () => void;
   /** Clipboard text read when the button was clicked ("" if the browser refused). */
@@ -31,12 +31,12 @@ type ImportWorkoutModalProps = {
  * The preview uses the same parser the server runs, so what you see is what gets saved
  * (except "already imported", which only the server knows).
  */
-export function ImportWorkoutModal({
+export function ImportStrongModal({
   opened,
   onClose,
   initialText,
   onImported,
-}: ImportWorkoutModalProps) {
+}: ImportStrongModalProps) {
   return (
     <Modal opened={opened} onClose={onClose} title="Import workouts" size="lg">
       {/* key: reopening with new clipboard text starts fresh. */}
@@ -56,7 +56,7 @@ function ImportBody({
   initialText,
   onClose,
   onImported,
-}: Pick<ImportWorkoutModalProps, "initialText" | "onClose" | "onImported">) {
+}: Pick<ImportStrongModalProps, "initialText" | "onClose" | "onImported">) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);

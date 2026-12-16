@@ -46,6 +46,21 @@ Update: PR #15 has since been merged.
 
 After-deploy check (16 Dec 2026, read-only query on production): patch 0002 ran at 11:12 UTC on the PR #15 deploy. 3 workouts became 3 gym sessions and 35 workout sets became 35 gym sets. `gym_exercise` has 41 rows (the catalog plus logged exercises). The deploy's log wasn't found, so the `NO LIBRARY DETAILS` check is still open: `SELECT name FROM gym_exercise WHERE source IS NULL` lists any exercise without library details.
 
+## T2: D-Terra logger, online first (evolve)
+
+Status (16 Dec 2026): built on branch `t2-d-terra-logger`, PR open, not merged. "Done when" (a real session logged in Evolve instead of Strong) is still to check after the deploy.
+
+- Migration `0009_d_terra_logger`: item status `planned` (in a draft or in progress, not done yet), `gym_session_item.replaces_item_id` (a swap points back at the busy item, which becomes `swapped`), and `gym_session.source_url` with a unique index per user, so Strong re-imports dedupe on sessions. A hand-written UPDATE at the end copies each imported workout's link onto its session.
+- Logger at `/gym/session/$id`. `/gym` opens today's open session, or today's page (`/gym/$date`: Repeat last session, Start empty session, plus what's already logged). Past dates work the same way, which replaces the old "add a past workout" form. History and the Strong import moved to `/gym/history`. `/workout` and `/workout/$date` redirect. Nav label: D-Terra.
+- One server call per action (start, begin, add or swap item, skip, save set, add or remove set, update, submit, delete). Ids are made on the phone and every call is safe to send twice, so T4 can queue them as they are. The logger updates the screen first, then sends calls one at a time in order, and reloads from the server only once the queue is empty.
+- Rules (`lib/gym/logger.ts`, unit tested): the check button with empty boxes saves the target. At submit, planned with a finished set becomes done, added stays added, and either with no finished set becomes skipped (no reason: T5 asks). Repeat copies the last submitted session minus swapped-out items, with each exercise's own last finished sets as targets, so an exercise skipped last time gets the numbers from the time before.
+- A draft stays "Not started" until it's started: the "Start workout" button at the top of the logger, or checking the first set. Either sets in progress and the start time (the duration counts from it).
+- The coach note shows once under the exercise name, not under every set. The "last time" line shows under each set.
+- Readers moved: D-Sol, Home and the history read `gym_*`, drafts left out. D-Sol keeps calling them `workouts`. The mirror is gone. `mirrorWorkout` stays (with its T1 name) only because patch 0002 imports it, and that patch has already run, so it isn't edited.
+- Gotcha: inside a `sql` subquery on a single-table select, Drizzle can leave column names unqualified, so `"item_id" = "id"` compared `gym_set` with itself. It made every item "skipped" at submit until the rolled-back checks caught it. Write the table names out in such subqueries, or use a separate query.
+- Checked: 63 unit tests, lint, typecheck. Rolled-back DB checks (`.local/verify-gym-t2.ts`): import and re-import, repeat, resends, accept target, wrong boxes rejected, swap, skip, add and remove set, submit and resubmit, last time, delete, another user refused, the 0009 backfill, user deletion. A headless phone-sized browser run against a local dev server: import, repeat, Start workout, accept and type over targets, swap, skip, new exercise, reload, finish, D-Sol, history, the `/workout` redirect, and the next repeat. No console errors.
+- Left for later: drop `workout`, `workout_set` and `gym_session.legacy_workout_id` in a later migration, after a backup. Un-skipping an added item brings it back as planned, so it ends up "done", not "added". No way to remove an exercise from a session (skip it, or swap it). Rest timer. Session quality isn't in the logger.
+
 ## O3: Orbit auth, Clerk to better-auth (orbit)
 
 Status (16 Dec 2026): done before Phase 0 started, in Orbit PR #16 (merged 15 Dec 2026), with review follow-ups in PR #17. No Clerk package, env var or code is left; the nullable `users.clerk_uuid` column is the only trace. So the Clerk account can be deleted.
