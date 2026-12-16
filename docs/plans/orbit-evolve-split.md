@@ -4,6 +4,40 @@ Status: **final, in progress**. Last updated: 16 Dec 2026 (full queue, C1 cleanu
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
+## Resume here
+
+For a fresh Claude Code session or a new machine. State on 16 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). Next is T3b. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
+
+### Next: T3b, D-Terra coach via MCP (evolve, branch `feat/t3b-dterra-mcp`)
+
+What was asked for, on top of the T3 section below:
+
+1. A remote MCP endpoint, with better-auth's MCP plugin as the OAuth server.
+2. The five tools from T3, with Evolve validating every input. `create_workout` and `update_workout` only ever write **draft** sessions, with an idempotency key.
+3. Coach notes from `create_workout` show in the T2 logger. Decide in the plan: T2 shows `coach_note` once under the exercise name, while T3 says "under the placeholder".
+4. Tests for validation, idempotency and auth (no token, no access). The MCP endpoint is a new public route, so it goes in `src/lib/auth-surface.ts` with its reason, and the auth surface check (`scripts/check-auth-surface.ts`, CI) must show it refuses without a token.
+5. Steps for testing locally with the MCP Inspector, then adding it as a custom connector in Claude (web and mobile).
+
+Show the plan before editing. Update the tracker and log in the PR. Never merge. Things T3a set up that T3b must respect: sign-ups are closed (the user-create hook would block an OAuth flow that tries to create a user), rate limits count per `X-Real-IP`, and every server function needs `authMiddleware` unless listed in `src/lib/auth-surface.ts`.
+
+### Open loose ends (none blocking)
+
+- T2's "Done when": log a real gym session in D-Terra instead of Strong.
+- No password reset emails in production. `bun run set-password <email> [--commit]` is the way back (T3a in the log). Real reset emails (Resend) are still to do.
+- `CRON_SECRET` and `NTFY_BASE_URL` are in `src/env.ts`, but no cron route exists. Remove or use them (C1 is a good place).
+- The Phase 0 dumps are only on the other machine. M2 needs them before dropping Orbit's quest tables.
+- Going live and the rollback are in [deploy-public.md](../deploy-public.md).
+
+### New machine
+
+1. Install bun, Docker, `gh` (then `gh auth login`) and Claude Code with its plugins.
+2. Clone `evolve-ts` and `orbit` into one parent folder. The workspace `CLAUDE.md` (it imports this plan) lives in that folder, outside both repos: restore it from the backup.
+3. Restore from the backup: `evolve-ts/.env` (and `.env.local`), `evolve-ts/.local/`, `orbit/packages/orbit-api/.env`.
+4. Evolve: `bun install`, `docker compose up -d` (Postgres 19, container `evolve-postgres`), `bun scripts/migrate.ts`, `bun run dev`. For a new local account, set `SIGNUPS_ENABLED=true` and your email in `ALLOWED_EMAILS` in `.env.local` (sign-ups are closed by default).
+5. Orbit: `bun install`, `bun run db:up` (prints the `DATABASE_URL` for `packages/orbit-api/.env`), then `cd packages/orbit-api && bun run db:migrate`, then `bun run dev` from the root.
+
+Before any PR in evolve: `bun run check`, `bunx tsc --noEmit`, `bun test`. CI also runs every migration on Postgres 19 and the auth surface check.
+
 ## Names
 
 Names are **UI only**. Database tables, code folders and API routes keep their functional names, so nothing gets renamed in the DB.
