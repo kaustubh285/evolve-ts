@@ -1,0 +1,368 @@
+# Orbit + Evolve: plan
+
+Status: **final, in progress**. Last updated: 16 Dec 2026.
+
+This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
+
+## Names
+
+Names are **UI only**. Database tables, code folders and API routes keep their functional names, so nothing gets renamed in the DB.
+
+| UI name     | What it is                                                              | Code / DB name | Meaning                     |
+| ----------- | ----------------------------------------------------------------------- | -------------- | --------------------------- |
+| **Orbit**   | Bookmarking app (saves: links and notes)                                | `orbit`        | unchanged                   |
+| **Evolve**  | Health and daily-life app                                               | `evolve`       | unchanged                   |
+| **D-Sol**   | Daily check-in: meals, sleep, health events, "Days left for" countdowns | `checkin_`     | a new day, a new check-in   |
+| **D-Terra** | Gym buddy: workout library, logger, coach                               | `gym_`         | like "deter"                |
+| **D-Luna**  | Quests: tasks and reminders                                             | `quest_`       | the moon controls the tides |
+| **Nova**    | Future in-app assistant                                                 | n/a (future)   |                             |
+
+Evolve's existing natural-language assistant stays as it is for now. It becomes Nova when that work starts (future scope).
+
+## Tracker
+
+| Phase                                                | Repo(s)              | Status              |
+| ---------------------------------------------------- | -------------------- | ------------------- |
+| 0. Freeze and baseline                               | both                 | done                |
+| S1. D-Sol re-entry                                   | evolve               | done, merged PR #14 |
+| O1. Orbit DB portability                             | orbit                | done, merged PR #19 |
+| O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
+| T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
+| T2. D-Terra logger (online)                          | evolve               | not started         |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | not started         |
+| T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
+| T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
+| R1. Evolve reports via MCP                           | evolve               | not started         |
+| L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
+| S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
+| M1. Data migration + parallel run                    | evolve + orbit       | not started         |
+| O2b. Migrate the 19 note quests into note saves      | orbit                | not started         |
+| M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
+| O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #18 |
+| O4. Orbit read-only MCP                              | orbit                | not started         |
+| L2. D-Luna voice quest creation (low priority)       | evolve               | not started         |
+
+Ordering:
+
+- Phase 0 first. Then S1, O1 and O2 are independent and can go in any order.
+- D-Terra (T) comes before D-Luna (L): the gym is used daily, and the calendar is covering quests for now.
+- Orbit's track (O1, O2, O2b, M2, O3, O4) runs alongside Evolve's. M2 waits for M1 and O2b. O4 waits for O3 (it needs better-auth for MCP sign-in).
+- R1 needs T3's MCP server. It can happen any time after T3.
+- L2 is low priority and can wait until everything else is done.
+
+## Why
+
+- Evolve was used daily for 20+ days, then a busy week happened. Each missed day made coming back harder.
+- Orbit quests stopped being used. Putting things straight into the calendar worked.
+- The gym plan keeps changing (illness, absence, busy equipment) and nothing checks that it's being followed. Today the next workout is rebuilt by hand as a Strong template.
+- Goal: **Orbit** becomes a standalone bookmarking app (links and notes). **Evolve** becomes one app with three modules (D-Sol, D-Terra, D-Luna) that work together.
+
+## Shape
+
+**Orbit owns saved content. Evolve owns my days and my health.**
+
+Evolve is a modular monolith. Each module has its own folder, table prefix (`checkin_`, `gym_`, `quest_`) and a small interface for the others. Any module could be lifted into its own app later without untangling.
+
+Evolve will not be open-sourced. The repo may be public, with no licence (all rights reserved). Evolve becomes publicly reachable (no longer Tailscale-only) in T3.
+
+Both apps get an MCP server, added to Claude as custom connectors: Evolve's reads and writes (D-Terra coach, reports), Orbit's is read-only.
+
+## Ownership map
+
+| Feature                                                   | Today                    | After                 | Notes                                         |
+| --------------------------------------------------------- | ------------------------ | --------------------- | --------------------------------------------- |
+| Saves (links), AI enrichment, resurfacing/feed, AI search | Orbit                    | Orbit                 | unchanged                                     |
+| Notes                                                     | Orbit (separate feature) | Orbit, as a save type | like Karakeep: links and text are both saves  |
+| Lists                                                     | Orbit (quests + saves)   | Orbit, saves only     | quests de-linked in M2                        |
+| Meals, sleep, health events, NL assistant                 | Evolve                   | Evolve: D-Sol         | unchanged                                     |
+| "Days left for" countdowns                                | Orbit                    | Evolve: D-Sol         |                                               |
+| Workouts                                                  | Strong + Evolve import   | Evolve: D-Terra       | D-Terra replaces Strong for logging           |
+| Quests + sub-quests, AI parsing                           | Orbit                    | Evolve: D-Luna        | Evolve's assistant also accepts quests        |
+| Voice quest creation                                      | Orbit                    | Evolve: D-Luna        | low priority (L2)                             |
+| Reminder endpoint + web push                              | Orbit API                | Evolve API            | LattePanda cron gets repointed                |
+| Remembrals                                                | Orbit                    | removed for now       | data exported to a JSON backup before removal |
+| Calendar push                                             | planned                  | dropped               | not needed                                    |
+| AI observability (PostHog)                                | both                     | both                  | unchanged                                     |
+
+Things that read quests today and must be repointed to Evolve: Mac notch app, watch companion idea, Go CLI (if it touches quests), LattePanda reminder cron.
+
+## Non-goals for this round
+
+- **Nova.** Future scope.
+- **A rule-based progression engine for D-Terra.** Claude coaches through the MCP connector for V1. If Claude makes the same decisions every week, turn those into code later.
+- **Calendar push** for quests. Dropped.
+- **Remembrals.** Removed. Might come back later in some form.
+- **A native iPhone app.** PWA only. Native (Capacitor) is planned for early 2027, once there's an Apple developer account.
+- **Open-sourcing Orbit.** Future scope, but keep config in env and no personal-life tables in Orbit.
+- Hosting moves. Evolve family features.
+
+## Phases
+
+Each phase is one branch and one PR.
+
+### Phase 0: Freeze and baseline (both repos)
+
+- Land or close every open PR in both repos. No new feature work until this is done.
+- Tag `pre-split` on main in both repos.
+- Back up both databases: a Neon branch named `pre-split` for Orbit, a dump of Evolve's DB.
+- Record counts for verifying migrations later.
+
+Baseline counts (16 Dec 2026, production, soft-deleted rows excluded; queries in evolve-ts `.local/backups/*-counts.sql`):
+
+- Quests (top-level) / sub-quests / completed vs open: 220 / 0 / 176 completed, 42 open (plus 2 archived). Excludes notes and remembrals.
+- Quests linked to a list: 3
+- Countdowns: 35 (counted as quests of type `event`)
+- Remembrals: 22
+- Notes: 19 (quests of type `note`)
+- Saves: 1110
+- Distinct exercises in Strong history: 15 (fewer than the 30 to 50 T1 expects)
+
+Still needed: M1 needs per-type quest counts to verify its migration. The Orbit session will add them here.
+
+**Done when:** both mains are green, tags and backups exist, counts are filled in.
+
+Status: done. Notes in the [log](log.md#phase-0-freeze-and-baseline-both-repos).
+
+### S1: D-Sol re-entry (evolve, independent, small)
+
+- Home always opens on today. No missed-day counter, no red gaps, no backlog.
+- One field filled counts as a complete day.
+- A "skipped" marker that can cover a range of days in one action.
+- Missed days look neutral. Opening one shows whatever is already known (workouts, steps and sleep once synced) so it's a confirm, not a blank form.
+- Rename the check-in to **D-Sol** in the UI.
+
+**Done when:** after a 3-day gap, opening Evolve shows today and says nothing about the gap unless I go looking.
+
+Status: done, merged PR #14. Notes in the [log](log.md#s1-d-sol-re-entry-evolve-independent-small).
+
+### O1: Orbit DB portability (orbit, independent)
+
+- `DATABASE_URL` is the only DB config. Required in production.
+- In dev, if it's unset, `bun run db:up` starts Postgres via docker compose and prints the URL. The app itself doesn't start Docker.
+- Compose uses a pgvector image (for example `pgvector/pgvector:pg17`). The plain `postgres` image doesn't ship pgvector.
+- A migration enables the `vector` extension.
+- If Orbit uses Neon's serverless/HTTP Drizzle driver, switch to a standard driver (postgres.js or node-postgres) that works against Neon and local alike.
+
+**Done when:** a fresh clone, `bun run db:up`, migrate, and run works with no Neon account.
+
+Status: done. Notes in the [log](log.md#o1-orbit-db-portability-orbit-independent).
+
+### O2: Orbit notes become saves (orbit, independent)
+
+Notes stop being a separate feature and become a type of save, so links and text live in one place (like Karakeep).
+
+- Add a save type: `link` (existing) or `note`. A note save has rich content (Tiptap) and no URL.
+- Note saves get the same treatment as links where it makes sense: AI enrichment (title, summary, tags), lists, search, resurfacing.
+- Migration script: every existing note becomes a note save, keeping `createdAt`, `updatedAt` and any list membership. Dry run by default. Verify count against Phase 0.
+- Remove the separate notes UI and API once migrated. Drop the old notes table in a later migration, after a backup.
+- The floating add button: plain text creates a note save, a URL creates a link save.
+
+**Done when:** every note is a save, the old notes feature is gone, and notes show up in search and lists like any other save.
+
+Status: done. Notes in the [log](log.md#o2-orbit-notes-become-saves-orbit-independent).
+
+**Follow-up, O2b (orbit, before M2):** migrate the 19 note quests (left in `quests` by O2) into note saves. O2 isn't done until O2b is done.
+
+### T1: D-Terra library + data model (evolve)
+
+Exercise library:
+
+- Seed only from exercises that appear in my Strong history (expected 30 to 50). Never import a full dataset.
+- Strong names look like `Bicep Curl (Dumbbell)`. Each name is its own exercise. Equipment variants stay separate, no grouping.
+- Enrich each one from free-exercise-db (Unlicense, public domain): instructions and the two still images, shown alternating about once a second as a pseudo-animation. Write a line by hand where there's no match.
+- Store `source` on each exercise (imported vs hand-written).
+- Exercises use client-generated UUIDs, so new ones can be created offline (needed in T4).
+
+Tracking types (decide which input boxes a set shows):
+
+- `weight_reps`: weight, reps, RPE (e.g. Hammer Curl)
+- `distance_time`: distance, minutes + seconds, RPE (e.g. Treadmill, Rowing, Indoor Cycling)
+- `time`: minutes + seconds, RPE
+- `reps`: reps, RPE
+
+Tables (prefix `gym_`): `exercise`, `session` (status: draft / in_progress / submitted, source: coach / repeat / manual), `session_item` (exercise, order, status: done / skipped / swapped / added, skip reason, coach note), `set` (target values, actual values, RPE, completed_at).
+
+- Cardio isn't special. A session can hold zero, one or several cardio items, and more can be added mid-session.
+- Keep the existing Strong import. It becomes the way to backfill history into the new tables.
+
+**Done when:** my Strong history is in the new tables and every exercise in it has a library entry.
+
+Status: done, merged PR #15. Notes in the [log](log.md#t1-d-terra-library--data-model-evolve).
+
+### T2: D-Terra logger, online first (evolve)
+
+- Opens today's session (a draft from the coach, or one I start myself).
+- **"Repeat last session"** button: copies the most recent session's exercises with last time's numbers as targets. No AI, works offline once T4 is done. This is the fallback when I forget to ask the coach or have no signal.
+- Each set row: input boxes for its tracking type. The placeholder is **today's target**. Below it, a small line shows what happened last time, or the coach's note if there is one.
+- The check button with empty boxes accepts the target. One tap for a set that went to plan.
+- **Swap** an exercise (machine busy): opens the exercise library, recently used first, with search. The original is marked swapped, not skipped.
+- **Add** an exercise or an extra cardio item: same picker. "New exercise" creates one on the spot with just a name and tracking type. Details get filled in later (T5).
+- **Skip** an exercise: one tap. No reason asked during the workout.
+- Big tap targets, usable one-handed. Rest timer is a later nice-to-have.
+- Move all readers to `gym_*` and remove the mirror writes to `workout` / `workout_set`.
+- UI name: **D-Terra**.
+
+**Done when:** I log a full real session in Evolve instead of Strong.
+
+### T3: Evolve public + D-Terra coach via MCP (evolve)
+
+Claude (in my health-plan project) is the coach for V1. Evolve exposes a remote MCP server, added to Claude as a custom connector. Flow: "I'm going to the gym, build today's workout" → Claude reads history and context → writes a draft session to Evolve → I open D-Terra and log it.
+
+Making Evolve public (first part of this phase):
+
+- Remove the Tailscale-only gate. Serve Evolve and its MCP endpoint over HTTPS on the standard port (Claude can't use a URL with a non-standard port).
+- Sign-ups closed, same pattern as Orbit (O3): `SIGNUPS_ENABLED=false` by default, blocked in a user-create database hook.
+- Turn on better-auth's rate limiting for sign-in and other auth routes.
+- Check that no API route works without a session.
+
+MCP auth:
+
+- better-auth's MCP plugin makes Evolve the OAuth server. When adding the connector, Claude detects OAuth and I sign in with my Evolve account. No shared secrets or API keys.
+- Check it works from the Claude mobile app, since that's where I'll ask from.
+
+Tools (coarse, few, Evolve does all validation):
+
+- `list_exercises`: library with IDs and tracking types.
+- `get_workout_history(from, to, exerciseIds?)`: sets, targets vs actuals, RPE, skips and skip reasons.
+- `get_recent_context`: days since last session, recent sleep, any health events (e.g. migraine) logged today or yesterday.
+- `create_workout(date, items)`: writes a **draft** session. Rejects unknown exercises and targets that don't fit the tracking type. Each item has a `note` for Claude's reasoning (e.g. "+2.5kg, hit 12 reps on every set"), shown under the placeholder in T2.
+- `update_workout(sessionId, changes)`: edit a draft ("swap the leg press, it's always busy on Tuesdays").
+
+Rules:
+
+- Write tools are safe to retry (an idempotency key per call), so a repeated call never creates two sessions.
+- Tool names stay functional (`gym_*` or similar). Tool descriptions mention D-Terra so "build my D-Terra workout" works naturally.
+- Health events come from their own field, not bundled into everything, so they can be switched off without losing the rest.
+- The current gym plan lives as a **document in the Claude project**, updated whenever it changes, not buried in chat history. Every new chat then starts from the current plan.
+
+**Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
+
+### T4: D-Terra offline, PWA + local persistence (evolve)
+
+- PWA: service worker caches the app's code so Evolve opens with no signal. Installed to the iPhone home screen (Safari may clear stored data for sites not visited for a while; home-screen apps are the safer place).
+- Local persistence with TanStack DB (0.6+ has persistence; browser SQLite via OPFS). Stored on the phone: exercise library, recent sessions, today's draft. Small enough to keep entirely local.
+- Flow: ask the coach before the gym (online) → draft syncs to the phone → log everything offline → syncs after.
+- Offline changes (sets, swaps, adds, new exercises) go into an ordered queue, sent when the connection returns. One user on one phone, so no conflict handling beyond "apply in order".
+- "Repeat last session" works fully offline.
+- Test early on the actual iPhone in airplane mode, including OPFS support in Safari.
+
+**Done when:** a full session logged in airplane mode syncs correctly afterwards, and the app opens with no signal.
+
+### T5: D-Terra post-workout review + cardio trends (evolve)
+
+- After a workout is submitted and the phone is online, ask the reason for each skipped exercise (equipment busy, short on time, pain, unwell, other). Quick chips, one screen.
+- If dismissed, unanswered skips count as "carry over", never as failure.
+- New exercises created mid-session get their details filled in (enrichment from free-exercise-db where possible).
+- Cardio: the target is last time's numbers. No auto-progression.
+- Cardio trend view per machine: distance, time and pace over recent sessions.
+
+**Done when:** skipped exercises always end up with a reason or an explicit carry-over, and I can see whether my rowing and treadmill numbers are improving.
+
+### R1: Evolve reports via MCP (evolve, after T3)
+
+- Add read-only report tools to the same MCP server: `get_report(range, sections)` with sections like sleep, food, workouts.
+- Return aggregates and summaries, not raw rows, to keep what reaches Claude small.
+- Health events and medication stay in their own section, opt-in per call, so they can be switched off on their own.
+- The report APIs are built so Nova can reuse them later.
+
+**Done when:** I can ask Claude "how did my sleep and training look this month?" and get an answer from Evolve's data.
+
+### L1: D-Luna quests in Evolve (evolve)
+
+- Schema with `parentId` for sub-quests, ported from Orbit's Drizzle schema. Keep names close so M1 is mostly a copy. No list membership (quests are de-linked from lists).
+- Evolve's existing assistant learns quests ("remind me to call the dentist Thursday"). Port Orbit's Haiku parsing and Zod schemas into it.
+- UI: today's quests sit next to D-Sol. Minimal. UI name: **D-Luna**.
+- Port the reminder endpoint and web push into Evolve. Point the LattePanda cron at it. Leave Orbit's running until M2.
+- Don't copy known Orbit bugs: orphan sub-quests in date-filtered views, reopening a cascade-completed parent, voice vs typed compound splitting, timezone in the parse prompt, UTC storage.
+
+**Done when:** I can create, complete, and get reminded about a quest entirely in Evolve.
+
+### S2: "Days left for" countdowns in D-Sol (evolve)
+
+- Port Orbit's "Days left for" feature into D-Sol, with the same behaviour.
+- Upcoming countdowns show on D-Sol's today view.
+
+**Done when:** I can create and see countdowns in D-Sol without opening Orbit.
+
+### M1: Data migration + parallel run (evolve + orbit)
+
+- Before starting: copy the Phase 0 dumps off the other machine.
+- One-off script in Evolve: `scripts/migrate-from-orbit.ts`. Reads `ORBIT_DATABASE_URL`, writes Evolve's DB. Dry run by default, writes only with `--commit`. Idempotent.
+- Migrates **quests** (with sub-quests) and **countdowns**. Notes are not migrated (they became saves in O2).
+- Single user: user mapping is one constant.
+- Preserve `createdAt`, `completedAt` and due dates. Remap `parentId`. Ignore list membership.
+- **Remembrals:** export to a JSON file kept with the backups. Not migrated.
+- Verify counts against Phase 0.
+- In Orbit, hide the quest and countdown UI behind a flag, read-only. Run both for about two weeks.
+- Repoint the notch app, CLI and any other quest consumers.
+
+**Done when:** counts match, the remembrals backup exists, and two weeks pass with no need to open Orbit for quests or countdowns.
+
+### M2: Remove quests, countdowns, remembrals from Orbit (orbit)
+
+- De-link quests from lists (remove the membership rows).
+- Delete quest, countdown and remembral code and UI. Remove Orbit's reminder endpoint.
+- Drop the tables in a separate, later migration, after a fresh backup.
+- Before dropping `quests`, stop if any rows of type `note` remain (O2b should have moved them all).
+
+**Done when:** Orbit's schema and UI contain only saves (links and notes), lists of saves, and their supporting tables.
+
+### O3: Orbit auth, Clerk to better-auth (orbit)
+
+- Swap the Hono auth middleware and the React client. Same rolling-session config as Evolve.
+- Keep existing user ids: insert the better-auth user row with `id` set to the current Clerk user id. Verify better-auth accepts a preset id. If not, one UPDATE per FK column in a transaction.
+- Non-browser clients (Go CLI, cron, notch app, future share extension) need API keys. Check better-auth's API key plugin, otherwise a small tokens table.
+- Remove Clerk dependencies and env vars.
+
+Email (Resend, free tier, HTTP API, own subdomain for Orbit). All sending goes through one `sendEmail()` function so an SMTP adapter can be added later.
+
+- **Sign-ups closed by default.** `SIGNUPS_ENABLED=false` unless set. Block in a user-create database hook, so social or magic-link sign-in can't create users either.
+- **First user (future self-hosters).** Allow sign-up when the user table is empty, or provide `bun run create-user`. (`bun run create-user` exists since O2, PR #20.)
+- **Blocked sign-up alert** to `ADMIN_EMAIL`. Throttle it (at most one per hour, or a daily digest), or send a web push instead. Resend's free tier caps at 100 emails a day, so unthrottled alerts could block password resets. Attempted email and IP as plain text only.
+- **Forgot password** via `sendResetPassword`. Same response whether or not the email exists. Turn on `revokeSessionsOnPasswordReset`.
+- **Invites (later, 1 or 2 people).** Create the user myself, then send a "set your password" email through the reset flow. Reset tokens default to 1 hour, so allow re-sending or use a separate longer-lived invite token.
+
+**Done when:** the Clerk account could be deleted without anything breaking.
+
+### O4: Orbit read-only MCP (orbit, after O3)
+
+A read-only MCP server, added to Claude as a second custom connector. Auth via better-auth's MCP plugin, same as Evolve.
+
+Tools (all read-only):
+
+- `search_saves(query)`: uses keyword search (AI search was removed in O2). Semantic search via pgvector is future scope.
+- `get_save(id)`: full save (link or note), with summary and tags.
+- `list_lists()`: lists, excluding flagged lists.
+- `get_list_saves(listId)`: saves in a list.
+
+Hiding saves from the MCP:
+
+- New boolean column `filter_from_mcp` (default `false`) on both `saves` and `lists`.
+- A save is **hidden** from every MCP response if either:
+  1. the save itself has `filter_from_mcp = true`, or
+  2. the save is in at least one list, and **every** list it's in has `filter_from_mcp = true`.
+- So a save in a flagged list and an unflagged list is still shown. A save in no lists is shown unless it's flagged itself.
+- Flagged lists never appear in `list_lists`, and `get_list_saves` on a flagged list returns nothing.
+- The rule lives in **one** query helper that every MCP tool uses, including search (filter before ranking, so hidden saves can't leak through results). No tool queries saves directly.
+- Unit tests for each case: flagged save; save only in a flagged list; save in flagged + unflagged lists; save in no lists; flagged save in an unflagged list (hidden).
+- UI: a toggle on each save and each list ("Hide from Claude").
+
+**Done when:** Claude can search and read my saves through the connector, and every hiding case above behaves as described in tests and in a real chat.
+
+### L2: D-Luna voice quest creation (evolve, low priority)
+
+- Port Orbit's voice flow (record → Sarvam STT → parse → preview, then confirm) into D-Luna.
+- Fix the known issue while porting: Safari records mp4 and Chrome records webm/opus, which can make Sarvam STT fail.
+
+**Done when:** I can create a quest by voice in Evolve on my iPhone.
+
+## Open questions
+
+None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push, notes become a save type in Orbit (O2), quests are de-linked from lists, voice quest creation moves to Evolve at low priority (L2), remembrals are removed for now, "Days left for" moves to D-Sol (S2), Orbit gets a read-only MCP with per-save and per-list hiding (O4).
+
+## How to run this with Claude Code
+
+- This file lives in the Evolve repo at `docs/plans/orbit-evolve-split.md`. Orbit's `CLAUDE.md` imports it with a relative path (`@../evolve/docs/plans/orbit-evolve-split.md`).
+- Evolve's `CLAUDE.md` imports it with `@docs/plans/orbit-evolve-split.md`, plus: "Work one phase at a time. Don't start the next phase unless asked. Update the tracker at the end of each phase. UI names (D-Sol, D-Terra, D-Luna, Nova) are UI copy only; code and DB keep functional names."
+- One phase per session. Start in plan mode and approve the plan before any edits.
+- M1 needs both repos: start in `evolve` with `--add-dir ../orbit`.

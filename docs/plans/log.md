@@ -1,0 +1,41 @@
+# Orbit + Evolve: phase log
+
+Status notes from finished phases, moved out of [the plan](orbit-evolve-split.md) so it stays short. The plan keeps a one-line status for each phase and links here.
+
+## Phase 0: Freeze and baseline (both repos)
+
+Status (16 Dec 2026): done.
+
+- Done: `pre-split` tags pushed (evolve `2efb0b2`, orbit `e6fbfda`). No open PRs in either repo (Orbit's ImgBot PR #2 closed). Both Neon DBs dumped with `.local/backups/backup-prod.sh` (16 Dec 2026, on the other machine). Orbit's production Postgres is version 15.
+- Counts filled in (in the plan's Phase 0 section). Evolve's production Postgres is version 19 (its local docker-compose still uses postgres:15).
+- Skipped on purpose: Orbit's `pre-split` Neon branch. The dump covers the backup.
+- Already failing on main before Phase 0 (not fixed yet): evolve `biome check` (formatting in 13 files, lint passes); orbit-api typecheck (tsconfig lists `node` types, `@types/node` not installed); orbit's "AI evals" CI check (no `ANTHROPIC_API_KEY` secret).
+
+## S1: D-Sol re-entry (evolve, independent, small)
+
+Status (16 Dec 2026): done on branch `d-sol-re-entry` (commit `ce84a34`), draft PR #14, not merged. Checked locally with a 3-day gap: Home shows the stats, then today, and nothing about the gap. The D-Sol list shows the gap days as neutral "Nothing logged" cards. Skipping a range works, and days that have data are left alone. Skipped state is `check_in.skipped_at` (migration 0007). There's no steps/sleep sync yet, so a missed day shows what's already logged (workouts, health events, meals, medications).
+
+Update: PR #14 has since been merged.
+
+## O1: Orbit DB portability (orbit, independent)
+
+Status (16 Dec 2026): done on branch `chore/o1-db-portability`, draft PR #19, not merged. Compose uses `pgvector/pgvector:pg15`, not pg17, to match Orbit's Neon (Postgres 15); existing local volumes keep working. Host port is `ORBIT_DB_PORT` (default 5432) so Orbit's and Evolve's local DBs can run at once. Migration 0021 enables `vector`. No driver change was needed (already `node-postgres`). Checked locally: `db:up`, migrate, and the API runs; all 22 migrations and the API tests pass on a fresh pgvector container.
+
+## O2: Orbit notes become saves (orbit, independent)
+
+Status (16 Dec 2026): done on branch `feat/o2-notes-as-saves`, draft PR #20, not merged. Saves have a `type` (`link` / `note`) and `content` (Tiptap HTML), migration 0022. Changed from the plan: notes get no AI at all (no enrichment, no auto-list, skipped by backfill); the 19 existing note quests were not migrated (left in `quests`, no longer shown); Spotlight keeps AI parsing, and note cards become note saves (plain text doesn't default to a note while quests still live in Orbit). AI search was removed from the app in the same PR (AI is for enrichment only); search is plain keyword matching on the Saves page. Also in PR #20: `bun run create-user` (like Django's `createsuperuser`): asks for email and name, and in local dev a hidden password, so a local account needs no reset email; passwords are refused in production. This covers O3's "first user" `create-user` option.
+
+## T1: D-Terra library + data model (evolve)
+
+Status (16 Dec 2026): done on branch `d-terra-library`, PR #15, not merged. The history lands in production when patch `0002-gym-backfill-from-workouts` runs on deploy. Its log lists every exercise and flags any without library details.
+
+- Tables `gym_exercise`, `gym_session`, `gym_session_item`, `gym_set` (one migration, `0008_d_terra_gym`). Mirrored history is sessions `submitted` / `manual`, items `done`, and sets with actuals only. `workout.quality` goes to `gym_session.quality`. The deprecated `cardio_*` columns become one extra cardio item, unless the sets already log that exercise. The item-to-exercise FK is deferred to commit (a hand-written line at the end of 0008), so deleting a user works. Exercise names are unique per user ignoring case and spacing.
+- The old `workout` / `workout_set` tables stay, because D-Sol, Home and the Workouts page still read them. Every write to them (Strong import, the old form, delete) also writes `gym_*` in the same transaction (`server/gym.db.ts`). T2 moves readers over and removes the mirror.
+- Exercise names: 18 distinct in Strong (pasted 16 Dec 2026), not the 15 from Phase 0. All 18 are mapped by hand in `lib/gym/exercise-mapping.ts` to free-exercise-db entries, plus Bicep Curl (Barbell) from an older Strong export (19 in all). None needed a hand-written line. Weak matches: Seated Leg Press uses the 45-degree sled images, and Chest Fly is the pec deck (Butterfly).
+- `bun scripts/gym-build-catalog.ts` regenerates `lib/gym/exercise-catalog.json` and the images in `public/gym/exercises/` (38 JPGs, committed so the app needs no network). Every catalog exercise is in the library for every user, logged or not: patch 0002 seeds them, and each library load adds any that are missing. Tracking types are set by hand in the mapping (cardio is `distance_time`, everything else `weight_reps`). An exercise created before its name was mapped gets its details and tracking type the next time it's saved or the library loads.
+- Read-only library page at `/gym/library` ("D-Terra library"), linked from the Workouts page. Images alternate once a second, or stay still with reduced motion.
+- Checked: 48 unit tests. Rolled-back DB checks of import, backfill re-run, edit, delete, out-of-order sets, quality and legacy cardio, catalog seeding, case-only duplicates, and user deletion. Signed in locally, a Strong import followed by opening the library shows all 19 exercises with images.
+- After deploy: check patch 0002's log for `NO LIBRARY DETAILS` lines. There should be none. Any that appear need a line in the mapping.
+- Left for later: an exercise not in the catalog keeps the tracking type guessed the first time it's logged (T5 fills in details for new exercises). Optional hardening of `gym-build-catalog.ts`: pin free-exercise-db to a commit (it reads `main` today) and reject files that aren't JPEGs. The images were checked by hand (16 Dec 2026).
+
+Update: PR #15 has since been merged.
