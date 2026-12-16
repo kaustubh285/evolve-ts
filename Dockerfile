@@ -1,6 +1,6 @@
-# Evolve — one container: Tailscale (tailnet-only access) + the TanStack Start server.
-# Built by Render's Docker runtime straight from the repo. linux/amd64.
-# No secrets here: everything comes from Render env vars at runtime.
+# Evolve: one container, the TanStack Start server plus its migrations and patches.
+# Built by Railway straight from the repo (railway.toml). linux/amd64.
+# No secrets here: everything comes from Railway env vars at runtime.
 
 # ── Build ────────────────────────────────────────────────────────────────────
 FROM node:22-slim AS build
@@ -25,12 +25,10 @@ RUN node ./node_modules/vite/bin/vite.js build \
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM node:22-slim
-# tailscaled needs CA certs to talk to the coordination server.
+# CA certs for outgoing HTTPS (Anthropic, PostHog, Postgres over TLS).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
-# Static Go binaries — fine on Debian slim.
-COPY --from=tailscale/tailscale:stable /usr/local/bin/tailscale /usr/local/bin/tailscaled /usr/local/bin/
 
 WORKDIR /app
 ENV NODE_ENV=production
@@ -41,5 +39,5 @@ COPY --from=build /app/dist/patches ./patches
 COPY --from=build /app/src/db/migrations ./migrations
 COPY --from=build /app/scripts/start.sh ./start.sh
 
-# Tailscale state: Render's persistent disk is mounted at /var/lib/tailscale (set in Render).
+EXPOSE 3000
 CMD ["/app/start.sh"]

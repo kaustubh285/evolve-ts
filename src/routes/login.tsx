@@ -19,7 +19,7 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { hasSession } from "#/lib/auth.functions";
+import { hasSession, signupsOpen } from "#/lib/auth.functions";
 import { authClient } from "#/lib/auth-client";
 
 export const Route = createFileRoute("/login")({
@@ -29,6 +29,8 @@ export const Route = createFileRoute("/login")({
       throw redirect({ to: "/" });
     }
   },
+  // Sign-ups are closed by default: then the page doesn't offer them.
+  loader: async () => ({ canSignUp: await signupsOpen() }),
   component: LoginPage,
 });
 
@@ -59,6 +61,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 function LoginPage() {
   const router = useRouter();
   const navigate = useNavigate();
+  const { canSignUp } = Route.useLoaderData();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useForm<LoginValues>({
@@ -140,26 +143,28 @@ function LoginPage() {
                 {isSignUp ? "Create account" : "Sign in"}
               </Button>
 
-              <Text size="sm" c="dimmed" ta="center">
-                {isSignUp
-                  ? "Already have an account?"
-                  : "Don't have an account?"}{" "}
-                <Anchor
-                  component="button"
-                  type="button"
-                  fw={600}
-                  onClick={() => {
-                    form.setFieldValue(
-                      "mode",
-                      isSignUp ? "sign-in" : "sign-up",
-                    );
-                    form.clearErrors();
-                    setServerError(null);
-                  }}
-                >
-                  {isSignUp ? "Sign in" : "Sign up"}
-                </Anchor>
-              </Text>
+              {(canSignUp || isSignUp) && (
+                <Text size="sm" c="dimmed" ta="center">
+                  {isSignUp
+                    ? "Already have an account?"
+                    : "Don't have an account?"}{" "}
+                  <Anchor
+                    component="button"
+                    type="button"
+                    fw={600}
+                    onClick={() => {
+                      form.setFieldValue(
+                        "mode",
+                        isSignUp ? "sign-in" : "sign-up",
+                      );
+                      form.clearErrors();
+                      setServerError(null);
+                    }}
+                  >
+                    {isSignUp ? "Sign in" : "Sign up"}
+                  </Anchor>
+                </Text>
+              )}
             </Stack>
           </form>
         </Paper>

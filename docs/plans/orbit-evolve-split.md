@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 16 Dec 2026.
+Status: **final, in progress**. Last updated: 16 Dec 2026 (full queue, C1 cleanup, M1 re-entry list).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -29,7 +29,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | not started         |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a PR open         |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
@@ -40,6 +40,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
 | O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
 | O4. Orbit read-only MCP                              | orbit                | not started         |
+| C1. Cleanup: drop unused tables and columns          | evolve + orbit       | not started         |
 | L2. D-Luna voice quest creation (low priority)       | evolve               | not started         |
 
 Ordering:
@@ -55,8 +56,20 @@ Next steps, in order:
 1. ~~Evolve CI + Postgres 19 (chore, evolve)~~ done, PR #17. Notes in the [log](log.md#chore-evolve-ci--postgres-19-evolve).
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
-4. T2: merged, PR #20. Left: deploy, then log a real session in the gym (its "Done when"). Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
-5. O4
+4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
+5. T3, as two PRs. T3a (public, locked down): PR open, then the manual steps in [deploy-public.md](../deploy-public.md). T3b (MCP coach): after T3a is merged and live.
+6. O4
+7. T4
+8. T5
+9. R1
+10. L1
+11. S2
+12. M1
+13. M2
+14. C1
+15. L2 (low priority)
+
+Bugs found while using the apps go in a "Bugs" section at the bottom of [log.md](log.md) and are fixed in small PRs between phases. They don't wait for a phase.
 
 ## Why
 
@@ -212,7 +225,7 @@ Status: done, merged PR #15. Notes in the [log](log.md#t1-d-terra-library--data-
 
 **Done when:** I log a full real session in Evolve instead of Strong.
 
-Status: merged PR #20. The real-session check waits for the deploy. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
+Status: merged PR #20. The real-session check happens whenever I next go to the gym, and doesn't block later phases. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
 
 ### T3: Evolve public + D-Terra coach via MCP (evolve)
 
@@ -246,6 +259,8 @@ Rules:
 - The current gym plan lives as a **document in the Claude project**, updated whenever it changes, not buried in chat history. Every new chat then starts from the current plan.
 
 **Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
+
+Status: split into two PRs. T3a (public, locked down) is built, PR open; going live is the manual steps in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) starts once T3a is live. Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve).
 
 ### T4: D-Terra offline, PWA + local persistence (evolve)
 
@@ -298,6 +313,7 @@ Rules:
 
 - No data is carried over. Quests (with sub-quests), countdowns and remembrals are all quests in Orbit, and none of them move to Evolve. D-Luna and D-Sol's countdowns start empty. Notes are not affected (they became saves in O2).
 - Old quests stay in Orbit's database until M2, and after that only in the backups.
+- Before hiding anything: a read-only script lists Orbit's open quests and future countdowns (title, due/target date, notes), so I can re-enter the ones that still matter in D-Luna and D-Sol by hand. No writes.
 - In Orbit, hide the quest and countdown UI behind a flag, read-only. Run both for about two weeks.
 - Repoint the notch app, CLI and any other quest consumers.
 
@@ -312,6 +328,15 @@ Rules:
 - Before dropping `quests`, stop if any non-deleted rows of type `note` remain. O2b soft-deleted the ones it moved, and each moved note is a save with the same id.
 
 **Done when:** Orbit's schema and UI contain only saves (links and notes), lists of saves, and their supporting tables.
+
+### C1: Cleanup, drop unused tables and columns (evolve + orbit, after M2)
+
+- Evolve: drop the unused `workout` and `workout_set` tables (no reads or writes since T2).
+- Orbit: drop the empty `users.clerk_uuid` column.
+- Fresh backup of each database before its migration. One PR per repo.
+- Confirm nothing references the dropped tables or column (grep, typecheck, tests) before writing the migration.
+
+**Done when:** the dropped tables and column are gone, and both apps' tests pass.
 
 ### O3: Orbit auth, Clerk to better-auth (orbit)
 
