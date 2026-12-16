@@ -116,10 +116,10 @@ export const gymSessionItem = pgTable(
     sessionId: uuid()
       .notNull()
       .references(() => gymSession.id, { onDelete: "cascade" }),
-    // Blocks deleting an exercise that items still use. Migration 0011 (hand-written,
-    // Drizzle can't express it) makes this FK DEFERRABLE INITIALLY DEFERRED, so deleting
-    // a user, which cascades to exercises and sessions along separate paths, can finish.
-    // Must stay NO ACTION: a RESTRICT FK can't be deferred.
+    // Blocks deleting an exercise that items still use. A hand-written line at the end
+    // of migration 0008 (Drizzle can't express it) makes this FK DEFERRABLE INITIALLY
+    // DEFERRED, so deleting a user, which cascades to exercises and sessions along
+    // separate paths, can finish. Must stay NO ACTION: a RESTRICT FK can't be deferred.
     exerciseId: uuid()
       .notNull()
       .references(() => gymExercise.id, { onDelete: "no action" }),

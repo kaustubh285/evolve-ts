@@ -61,36 +61,8 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1797387963671,
-      "tag": "0008_left_gabe_jones",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1797389375112,
-      "tag": "0009_serious_stingray",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1797389566201,
-      "tag": "0010_dry_leech",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1797389590970,
-      "tag": "0011_gym_item_exercise_fk_deferred",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1797418323127,
-      "tag": "0012_mushy_hellcat",
+      "when": 1797418953127,
+      "tag": "0008_d_terra_gym",
       "breakpoints": true
     }
   ]

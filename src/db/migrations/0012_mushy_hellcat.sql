@@ -1,2 +1,0 @@
-DROP INDEX "gym_exercise_user_name_uq";--> statement-breakpoint
-CREATE UNIQUE INDEX "gym_exercise_user_name_uq" ON "gym_exercise" USING btree ("user_id",lower("name")) WHERE "gym_exercise"."deleted_at" is null;

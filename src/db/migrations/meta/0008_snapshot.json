@@ -1,5 +1,5 @@
 {
-  "id": "d605a09e-f7a0-4c36-b43b-3767a5a23dea",
+  "id": "8e9b4872-7ec0-4884-907c-1b37093edec1",
   "prevId": "bc497c68-0646-43ab-95cb-28db24e49e31",
   "version": "7",
   "dialect": "postgresql",
@@ -758,9 +758,9 @@
               "nulls": "last"
             },
             {
-              "expression": "name",
-              "isExpression": false,
+              "expression": "lower(\"name\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -875,6 +875,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "quality": {
+          "name": "quality",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -962,6 +968,10 @@
         "gym_session_duration_positive": {
           "name": "gym_session_duration_positive",
           "value": "\"gym_session\".\"duration_min\" > 0"
+        },
+        "gym_session_quality_range": {
+          "name": "gym_session_quality_range",
+          "value": "\"gym_session\".\"quality\" between 1 and 5"
         }
       },
       "isRLSEnabled": false
@@ -1098,7 +1108,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
