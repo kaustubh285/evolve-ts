@@ -86,6 +86,7 @@ export const gymSession = pgTable(
     startedAt: timestamp({ withTimezone: true }),
     submittedAt: timestamp({ withTimezone: true }),
     durationMin: integer(),
+    quality: integer(), // 1–5
     notes: text(),
 
     // The old `workout` row this session mirrors (Strong imports and the old form).
@@ -100,6 +101,7 @@ export const gymSession = pgTable(
       .on(t.legacyWorkoutId)
       .where(sql`${t.legacyWorkoutId} is not null`),
     check("gym_session_duration_positive", sql`${t.durationMin} > 0`),
+    check("gym_session_quality_range", sql`${t.quality} between 1 and 5`),
   ],
 );
 
@@ -113,9 +115,13 @@ export const gymSessionItem = pgTable(
     sessionId: uuid()
       .notNull()
       .references(() => gymSession.id, { onDelete: "cascade" }),
+    // Blocks deleting an exercise that items still use. Migration 0011 (hand-written,
+    // Drizzle can't express it) makes this FK DEFERRABLE INITIALLY DEFERRED, so deleting
+    // a user, which cascades to exercises and sessions along separate paths, can finish.
+    // Must stay NO ACTION: a RESTRICT FK can't be deferred.
     exerciseId: uuid()
       .notNull()
-      .references(() => gymExercise.id, { onDelete: "restrict" }),
+      .references(() => gymExercise.id, { onDelete: "no action" }),
 
     position: integer().notNull(), // order within the session
     status: gymItemStatus().notNull().default("done"),

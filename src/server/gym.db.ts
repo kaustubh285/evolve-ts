@@ -6,8 +6,12 @@
 // the old form, delete) also calls mirrorWorkout / deleteMirroredSession in the same
 // transaction, so gym_* always holds the same history. Patch 0002 ran it once for
 // everything logged before. Remove the mirror in T2.
+//
+// The library: every catalog exercise (lib/gym/exercise-mapping.ts) is a gym_exercise
+// row for each user, logged or not, so the coach and the logger can pick it by id.
+// ensureCatalogExercises adds any that are missing (patch 0002, and each library load).
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "#/db";
 import {
   gymExercise,
@@ -16,20 +20,31 @@ import {
   gymSet,
   type workout,
 } from "#/db/schema";
-import { catalogEntry } from "#/lib/gym/catalog";
+import { CATALOG_NAMES, catalogEntry } from "#/lib/gym/catalog";
 import {
+  exerciseName,
   groupSetsIntoItems,
   inferTrackingType,
   type LegacySet,
+  legacyCardioSet,
 } from "#/lib/gym/legacy";
 
 type WorkoutRow = typeof workout.$inferSelect;
 type ExerciseRow = typeof gymExercise.$inferSelect;
 
 /**
+ * Exercise names in one fixed order. Every path that creates or fills in exercises
+ * (a workout save, a library load) touches them in this order, so two transactions
+ * running at once queue up behind each other instead of deadlocking.
+ */
+const byName = (names: Iterable<string>) =>
+  [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+/**
  * The user's exercise with this full name, creating it if it's new. A new exercise gets
- * its tracking type from `sets` and its library details from the catalog, when the name
- * is in it (otherwise `source` stays null: details get filled in later).
+ * its tracking type and library details from the catalog when the name is in it.
+ * Otherwise the tracking type is judged from `sets` and `source` stays null (details get
+ * filled in later).
  * An existing exercise with no details yet gets them once its name is in the catalog, so
  * adding a name to exercise-mapping.ts takes effect the next time it's saved.
  */
@@ -47,7 +62,7 @@ export async function findOrCreateExercise(
     .values({
       userId,
       name,
-      trackingType: inferTrackingType(sets),
+      trackingType: entry?.trackingType ?? inferTrackingType(sets),
       source: entry?.source ?? null,
       externalId: entry?.externalId ?? null,
       instructions: entry?.instructions ?? [],
@@ -71,6 +86,7 @@ export async function findOrCreateExercise(
     const [enriched] = await tx
       .update(gymExercise)
       .set({
+        trackingType: entry.trackingType, // hand-set beats a guess from old sets
         source: entry.source,
         externalId: entry.externalId,
         instructions: entry.instructions,
@@ -82,6 +98,44 @@ export async function findOrCreateExercise(
   }
   const [existing] = await tx.select().from(gymExercise).where(where);
   return existing;
+}
+
+/**
+ * Makes sure every catalog exercise is in the user's library. Safe to run any number of
+ * times: one insert that skips names already there, then fills in details on any of
+ * them that were created before their name was in the catalog.
+ */
+export async function ensureCatalogExercises(tx: Tx, userId: string) {
+  if (CATALOG_NAMES.length === 0) return;
+  await tx
+    .insert(gymExercise)
+    .values(
+      byName(CATALOG_NAMES).map((name) => {
+        const entry = catalogEntry(name) as NonNullable<
+          ReturnType<typeof catalogEntry>
+        >;
+        return { userId, name, ...entry };
+      }),
+    )
+    .onConflictDoNothing({
+      target: [gymExercise.userId, gymExercise.name],
+      where: sql`${gymExercise.deletedAt} is null`,
+    });
+
+  const bare = await tx
+    .select({ name: gymExercise.name })
+    .from(gymExercise)
+    .where(
+      and(
+        eq(gymExercise.userId, userId),
+        inArray(gymExercise.name, CATALOG_NAMES),
+        isNull(gymExercise.source),
+        isNull(gymExercise.deletedAt),
+      ),
+    );
+  for (const name of byName(bare.map((b) => b.name))) {
+    await findOrCreateExercise(tx, userId, name, []); // fills in the details
+  }
 }
 
 /**
@@ -102,6 +156,7 @@ export async function mirrorWorkout(
     // When it was recorded in Evolve (history has no separate "finished" time).
     submittedAt: row.createdAt,
     durationMin: row.durationMin,
+    quality: row.quality,
     notes: row.notes,
     status: "submitted" as const,
     source: "manual" as const,
@@ -128,11 +183,19 @@ export async function mirrorWorkout(
   const items = groupSetsIntoItems(
     [...sets].sort((a, b) => a.position - b.position),
   );
+  // The deprecated cardio columns become one more item at the end, unless the sets
+  // already log that exercise (then it would count twice).
+  const cardio = legacyCardioSet(row);
+  if (cardio) {
+    const name = exerciseName(cardio.exercise, cardio.equipment);
+    if (!items.some((i) => i.name === name))
+      items.push({ name, sets: [cardio] });
+  }
   if (items.length === 0) return { sessionId: session.id, items: 0, sets: 0 };
 
   // One exercise per distinct name, its tracking type judged from all its sets here.
   const exerciseIds = new Map<string, string>();
-  for (const name of new Set(items.map((i) => i.name))) {
+  for (const name of byName(new Set(items.map((i) => i.name)))) {
     const allSets = items.filter((i) => i.name === name).flatMap((i) => i.sets);
     const ex = await findOrCreateExercise(tx, row.userId, name, allSets);
     exerciseIds.set(name, ex.id);

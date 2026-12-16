@@ -1,4 +1,5 @@
-// Copies all workout history (Strong imports and hand-logged workouts) into D-Terra's
+// Fills D-Terra's library with every catalog exercise for each user (logged or not), then
+// copies all workout history (Strong imports and hand-logged workouts) into D-Terra's
 // gym_* tables: one submitted session per workout, one item per run of the same
 // exercise, sets with what was done (no targets). Exercises are created as they're met,
 // with library details from the catalog (lib/gym/exercise-catalog.json).
@@ -12,12 +13,15 @@
 
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { Tx } from "#/db";
-import { gymExercise, workout, workoutSet } from "#/db/schema";
-import { mirrorWorkout } from "#/server/gym.db";
+import { gymExercise, user, workout, workoutSet } from "#/db/schema";
+import { ensureCatalogExercises, mirrorWorkout } from "#/server/gym.db";
 
 const log = (msg: string) => console.log(`[patch 0002] ${msg}`);
 
 export default async function (tx: Tx) {
+  const users = await tx.select({ id: user.id }).from(user);
+  for (const u of users) await ensureCatalogExercises(tx, u.id);
+
   const workouts = await tx
     .select()
     .from(workout)

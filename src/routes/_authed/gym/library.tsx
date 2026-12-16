@@ -40,7 +40,7 @@ function RouteComponent() {
   return (
     <PageWrapper
       title="D-Terra library"
-      description={`${exercises.length} exercises from your workout history`}
+      description={`${exercises.length} exercises`}
       size="lg"
       breadcrumbs={[
         { label: "Home", link: linkOptions({ to: "/" }) },
@@ -83,7 +83,7 @@ function RouteComponent() {
         ) : (
           <Text size="sm" c="dimmed">
             {exercises.length === 0
-              ? "No exercises yet. Import a workout from Strong to fill the library."
+              ? "No exercises yet."
               : `No exercise matches "${query.trim()}".`}
           </Text>
         )}

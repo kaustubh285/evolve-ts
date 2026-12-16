@@ -1,5 +1,6 @@
 {
   "Bicep Curl (Barbell)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Barbell_Curl",
     "instructions": [
@@ -15,6 +16,7 @@
     ]
   },
   "Bicep Curl (Cable)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Standing_Biceps_Cable_Curl",
     "instructions": [
@@ -29,6 +31,7 @@
     ]
   },
   "Chest Fly": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Butterfly",
     "instructions": [
@@ -44,6 +47,7 @@
     ]
   },
   "Chest Press (Machine)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Leverage_Chest_Press",
     "instructions": [
@@ -58,6 +62,7 @@
     ]
   },
   "Cycling (Indoor)": {
+    "trackingType": "distance_time",
     "source": "imported",
     "externalId": "Bicycling_Stationary",
     "instructions": [
@@ -70,6 +75,7 @@
     ]
   },
   "Hammer Curl (Dumbbell)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Hammer_Curls",
     "instructions": [
@@ -85,6 +91,7 @@
     ]
   },
   "Iso-Lateral Row (Machine)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Leverage_Iso_Row",
     "instructions": [
@@ -98,6 +105,7 @@
     ]
   },
   "Lat Pulldown - Wide Grip (Cable)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Wide-Grip_Lat_Pulldown",
     "instructions": [
@@ -114,6 +122,7 @@
     ]
   },
   "Lat Pulldown (Cable)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Full_Range-Of-Motion_Lat_Pulldown",
     "instructions": [
@@ -126,6 +135,7 @@
     ]
   },
   "Leg Extension (Machine)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Leg_Extensions",
     "instructions": [
@@ -140,6 +150,7 @@
     ]
   },
   "Overhead Press (Dumbbell)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Dumbbell_Shoulder_Press",
     "instructions": [
@@ -156,6 +167,7 @@
     ]
   },
   "Preacher Curl (Barbell)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Preacher_Curl",
     "instructions": [
@@ -171,6 +183,7 @@
     ]
   },
   "Reverse Fly (Machine)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Reverse_Machine_Flyes",
     "instructions": [
@@ -185,6 +198,7 @@
     ]
   },
   "Rowing (Machine)": {
+    "trackingType": "distance_time",
     "source": "imported",
     "externalId": "Rowing_Stationary",
     "instructions": [
@@ -198,6 +212,7 @@
     ]
   },
   "Running (Treadmill)": {
+    "trackingType": "distance_time",
     "source": "imported",
     "externalId": "Running_Treadmill",
     "instructions": [
@@ -210,6 +225,7 @@
     ]
   },
   "Seated Leg Press (Machine)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Leg_Press",
     "instructions": [
@@ -225,6 +241,7 @@
     ]
   },
   "Seated Row (Cable)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Seated_Cable_Rows",
     "instructions": [
@@ -240,6 +257,7 @@
     ]
   },
   "Skullcrusher (Dumbbell)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Lying_Dumbbell_Tricep_Extension",
     "instructions": [
@@ -254,6 +272,7 @@
     ]
   },
   "Triceps Pushdown (Cable - Straight Bar)": {
+    "trackingType": "weight_reps",
     "source": "imported",
     "externalId": "Triceps_Pushdown",
     "instructions": [

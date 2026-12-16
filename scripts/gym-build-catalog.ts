@@ -54,6 +54,7 @@ for (const [name, m] of Object.entries(EXERCISE_MAPPING).sort(([a], [b]) =>
 )) {
   if ("instructions" in m) {
     catalog[name] = {
+      trackingType: m.trackingType,
       source: "hand_written",
       externalId: null,
       instructions: m.instructions,
@@ -71,6 +72,7 @@ for (const [name, m] of Object.entries(EXERCISE_MAPPING).sort(([a], [b]) =>
     return `/gym/exercises/${file}`;
   });
   catalog[name] = {
+    trackingType: m.trackingType,
     source: "imported",
     externalId: ex.id,
     instructions: ex.instructions,

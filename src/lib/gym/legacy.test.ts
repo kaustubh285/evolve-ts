@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parseStrongExport, toWorkoutInput } from "#/lib/strong-import";
+import { GYM_TRACKING_TYPES } from "#/lib/zod-schemas/gym";
 import { CATALOG_NAMES, catalogEntry } from "./catalog";
 import { EXERCISE_MAPPING } from "./exercise-mapping";
 import {
@@ -9,6 +10,7 @@ import {
   groupSetsIntoItems,
   inferTrackingType,
   type LegacySet,
+  legacyCardioSet,
 } from "./legacy";
 
 const set = (s: Partial<LegacySet>): LegacySet => ({
@@ -62,6 +64,36 @@ describe("inferTrackingType", () => {
     assert.equal(inferTrackingType([set({ durationSec: 60 })]), "time");
     assert.equal(inferTrackingType([set({ reps: 12 })]), "reps");
     assert.equal(inferTrackingType([]), "reps");
+  });
+});
+
+describe("legacyCardioSet", () => {
+  const cardio = (
+    cardioType: string | null,
+    cardioDurationMin: number | null = null,
+    cardioDistanceM: number | null = null,
+  ) => legacyCardioSet({ cardioType, cardioDurationMin, cardioDistanceM });
+  const name = (s: LegacySet | null) =>
+    s && exerciseName(s.exercise, s.equipment);
+
+  it("is null when the old columns are empty", () => {
+    assert.equal(cardio(null), null);
+    assert.equal(cardio("  "), null);
+  });
+
+  it("names it in Strong's style, so it can match the catalog", () => {
+    assert.equal(name(cardio("cycling_indoor", 20)), "Cycling (Indoor)");
+    assert.equal(name(cardio("running_treadmill", 10)), "Running (Treadmill)");
+    assert.equal(name(cardio("Rowing machine", 10)), "Rowing (Machine)");
+    assert.equal(name(cardio("walking", 30)), "Walking");
+    assert.equal(name(cardio(null, 30)), "Cardio");
+  });
+
+  it("keeps distance and turns minutes into seconds", () => {
+    const s = cardio("running_treadmill", 10, 1500);
+    assert.equal(s?.distanceM, 1500);
+    assert.equal(s?.durationSec, 600);
+    assert.equal(cardio("walking", 0)?.durationSec, null);
   });
 });
 
@@ -122,6 +154,7 @@ describe("exercise catalog", () => {
       const e = catalogEntry(name);
       assert.ok(e, name);
       assert.ok(e.instructions.length > 0, `${name}: no instructions`);
+      assert.ok(GYM_TRACKING_TYPES.includes(e.trackingType), name);
       assert.ok([0, 2].includes(e.images.length), `${name}: ${e.images}`);
       assert.equal(e.source === "imported", e.externalId !== null, name);
       for (const img of e.images) {
