@@ -52,7 +52,7 @@ Ordering:
 
 Next steps, in order:
 
-1. Evolve CI + Postgres 19 (chore, evolve)
+1. ~~Evolve CI + Postgres 19 (chore, evolve)~~ done, PR #17. Notes in the [log](log.md#chore-evolve-ci--postgres-19-evolve).
 2. Orbit CI (chore, orbit)
 3. O2b
 4. T2
