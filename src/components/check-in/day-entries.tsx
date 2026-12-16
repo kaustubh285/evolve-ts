@@ -8,31 +8,34 @@ import {
 } from "@mantine/core";
 import { Dumbbell, HeartPulse, Plus } from "lucide-react";
 import {
+  itemLines,
+  type SessionWithItems,
+} from "#/components/gym/session-compact";
+import {
   type HealthEventRow,
   healthTimeRange,
 } from "#/components/health/health-event-compact";
 import { severityBand } from "#/components/health/severity-picker";
-import {
-  describeSets,
-  groupSets,
-  type WorkoutWithSets,
-} from "#/components/workout/workout-compact";
+import { LinkButton } from "#/components/links";
 import { timeInZone } from "#/lib/dates";
 import { healthEventLabel } from "#/lib/zod-schemas/health-event";
 
 /** What the check-in form should open in its modal. */
 export type DayEntryModal =
-  | { kind: "workout"; workout: WorkoutWithSets }
+  | { kind: "workout"; workout: SessionWithItems }
   | { kind: "health"; event: HealthEventRow }
-  | { kind: "add-workout" }
   | { kind: "add-health" };
 
 type DayEntriesProps = {
-  workouts: WorkoutWithSets[];
+  date: string;
+  /** The day's D-Terra sessions (drafts left out). */
+  workouts: SessionWithItems[];
   healthEvents: HealthEventRow[];
   timeZone: string;
   /** Rows and buttons don't navigate — they ask the parent to open a modal. */
   onOpen: (modal: DayEntryModal) => void;
+  /** "Add workout" leaves for D-Terra: the parent can save unsaved edits first. */
+  onLeave: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 };
 
 /** One tappable row: icon, a bold first line, a dimmed second line. */
@@ -81,10 +84,12 @@ function EntryRow({
  * read at a glance. Tapping one opens it in a modal; the buttons open the forms.
  */
 export function DayEntries({
+  date,
   workouts,
   healthEvents,
   timeZone,
   onOpen,
+  onLeave,
 }: DayEntriesProps) {
   return (
     <Input.Wrapper label="Workouts & health" description="Logged for this day">
@@ -93,11 +98,9 @@ export function DayEntries({
           const time = w.startedAt && timeInZone(w.startedAt, timeZone);
           // "Running 0.72 km · 9:45, Chest Fly 2 sets · top 32 kg, …"
           const detail =
-            groupSets(w.sets)
-              .map(
-                (e) =>
-                  `${e.name.replace(/ \(.*\)$/, "")} ${describeSets(e.sets)}`,
-              )
+            itemLines(w)
+              .filter((l) => !l.muted) // skipped and swapped-out ones
+              .map((l) => `${l.name.replace(/ \(.*\)$/, "")} ${l.detail}`)
               .join(", ") || "No exercises";
           const title = `${w.title ?? "Workout"}${time ? ` · ${time}` : ""}`;
           return (
@@ -147,14 +150,16 @@ export function DayEntries({
         })}
 
         <Group gap="xs">
-          <Button
+          <LinkButton
+            to="/gym/$date"
+            params={{ date }}
             variant="light"
             size="xs"
             leftSection={<Plus size={14} />}
-            onClick={() => onOpen({ kind: "add-workout" })}
+            onClick={onLeave}
           >
             Add workout
-          </Button>
+          </LinkButton>
           <Button
             variant="light"
             size="xs"

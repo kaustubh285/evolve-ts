@@ -1,8 +1,9 @@
 // Server-only DB helpers for check-ins. Only import from inside handlers —
-// top-level code in a *.functions.ts file ships #/db to the browser (see workout.db.ts).
+// top-level code in a *.functions.ts file ships #/db to the browser (see gym.db.ts).
 //
 // How a check-in links to workouts and health events: by DATE, no foreign keys.
-//  - workout.date      = the day it happened (Strong import: the day it started)
+//  - gym_session.date  = the day it happened (Strong import: the day it started).
+//    D-Sol calls them "workouts"; drafts (a plan, nothing done yet) are left out.
 //  - healthEvent.date  = the day it STARTED (saveHealthEvent derives it from startedAt)
 //  - meal.date / medication.date = the calendar day eaten / taken (after midnight = next day)
 // So a check-in and these entries "belong together" when user + date match,
@@ -12,6 +13,7 @@ import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "#/db";
 import { checkIn } from "#/db/schema";
 import { datesBetween, dayStatus } from "#/lib/day-status";
+import { sessionsOn } from "./gym-session.db";
 import { legacyMeal, legacyPending, withLegacyMedication } from "./legacy.db";
 
 type CheckInRow = typeof checkIn.$inferSelect;
@@ -52,30 +54,14 @@ function byDate<T extends { date: string }>(rows: T[]) {
   return map;
 }
 
-/** Workouts (with sets), health events, meals and medications on the given dates, for one user. */
+/** Workouts (D-Terra sessions, with items and sets), health events, meals and medications on the given dates, for one user. */
 async function entriesOn(userId: string, filter: DateFilter) {
   if ("dates" in filter && filter.dates.length === 0) {
     return { workouts: [], healthEvents: [], meals: [], medications: [] };
   }
 
   const [workouts, healthEvents, meals, medications] = await Promise.all([
-    db.query.workout.findMany({
-      where: (w, { and, eq, gte, lte, inArray, isNull }) =>
-        and(
-          eq(w.userId, userId),
-          "dates" in filter
-            ? inArray(w.date, filter.dates)
-            : and(gte(w.date, filter.from), lte(w.date, filter.to)),
-          isNull(w.deletedAt),
-        ),
-      orderBy: (w, { asc }) => [asc(w.startedAt), asc(w.createdAt)],
-      with: {
-        sets: {
-          where: (s, { isNull }) => isNull(s.deletedAt),
-          orderBy: (s, { asc }) => [asc(s.position)],
-        },
-      },
-    }),
+    sessionsOn(userId, filter),
     db.query.healthEvent.findMany({
       where: (h, { and, eq, gte, lte, inArray, isNull }) =>
         and(

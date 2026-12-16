@@ -18,7 +18,7 @@ import { PageWrapper } from "#/components/page-wrapper";
 import { trackingTypeLabel } from "#/lib/zod-schemas/gym";
 import { listExercises } from "#/server/gym.functions";
 
-// D-Terra (UI name) exercise library. Read-only for now: the logger comes in T2.
+// D-Terra (UI name) exercise library. Read-only: new exercises are made from the logger.
 export const Route = createFileRoute("/_authed/gym/library")({
   component: RouteComponent,
   loader: () => listExercises(),
@@ -44,7 +44,7 @@ function RouteComponent() {
       size="lg"
       breadcrumbs={[
         { label: "Home", link: linkOptions({ to: "/" }) },
-        { label: "Workouts", link: linkOptions({ to: "/workout" }) },
+        { label: "D-Terra", link: linkOptions({ to: "/gym/history" }) },
         { label: "D-Terra library" },
       ]}
     >

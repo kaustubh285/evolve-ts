@@ -15,6 +15,7 @@ import { checkInHasData, dayCount } from "#/lib/day-status";
 import { checkInInput } from "#/lib/zod-schemas/check-in";
 import { dayInput, isoDate } from "#/lib/zod-schemas/common";
 import { daysInRange, withDayEntries } from "./check-in.db";
+import { sessionsOn } from "./gym-session.db";
 import { legacyMeal, legacyPending, withLegacyMedication } from "./legacy.db";
 import { authMiddleware } from "./middleware";
 
@@ -48,19 +49,8 @@ export const getCheckIn = createServerFn({ method: "GET" })
         )
         .limit(1),
 
-      // Relational query API (db.query.*): uses the `relations()` from the
-      // schema to fetch each workout WITH its sets in one call.
-      db.query.workout.findMany({
-        where: (w, { and, eq, isNull }) =>
-          and(eq(w.userId, userId), eq(w.date, date), isNull(w.deletedAt)),
-        orderBy: (w, { asc }) => [asc(w.startedAt), asc(w.createdAt)],
-        with: {
-          sets: {
-            where: (s, { isNull }) => isNull(s.deletedAt),
-            orderBy: (s, { asc }) => [asc(s.position)],
-          },
-        },
-      }),
+      // D-Terra sessions, each with its items and sets (drafts left out).
+      sessionsOn(userId, { dates: [date] }),
 
       db
         .select()

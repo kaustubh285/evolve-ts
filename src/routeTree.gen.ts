@@ -15,12 +15,16 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedCheckInIndexRouteImport } from './routes/_authed/check-in/index'
 import { Route as AuthedCheckInDateRouteImport } from './routes/_authed/check-in/$date'
 import { Route as AuthedExpenseIndexRouteImport } from './routes/_authed/expense/index'
+import { Route as AuthedGymIndexRouteImport } from './routes/_authed/gym/index'
+import { Route as AuthedGymDateRouteImport } from './routes/_authed/gym/$date'
+import { Route as AuthedGymHistoryRouteImport } from './routes/_authed/gym/history'
 import { Route as AuthedGymLibraryRouteImport } from './routes/_authed/gym/library'
 import { Route as AuthedHealthIndexRouteImport } from './routes/_authed/health/index'
 import { Route as AuthedHealthDateRouteImport } from './routes/_authed/health/$date'
 import { Route as AuthedWorkoutIndexRouteImport } from './routes/_authed/workout/index'
 import { Route as AuthedWorkoutDateRouteImport } from './routes/_authed/workout/$date'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthedGymSessionIdRouteImport } from './routes/_authed/gym/session/$id'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -49,6 +53,21 @@ const AuthedCheckInDateRoute = AuthedCheckInDateRouteImport.update({
 const AuthedExpenseIndexRoute = AuthedExpenseIndexRouteImport.update({
   id: '/expense/',
   path: '/expense/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedGymIndexRoute = AuthedGymIndexRouteImport.update({
+  id: '/gym/',
+  path: '/gym/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedGymDateRoute = AuthedGymDateRouteImport.update({
+  id: '/gym/$date',
+  path: '/gym/$date',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedGymHistoryRoute = AuthedGymHistoryRouteImport.update({
+  id: '/gym/history',
+  path: '/gym/history',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedGymLibraryRoute = AuthedGymLibraryRouteImport.update({
@@ -81,32 +100,45 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedGymSessionIdRoute = AuthedGymSessionIdRouteImport.update({
+  id: '/gym/session/$id',
+  path: '/gym/session/$id',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
+  '/gym/$date': typeof AuthedGymDateRoute
+  '/gym/history': typeof AuthedGymHistoryRoute
   '/gym/library': typeof AuthedGymLibraryRoute
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/check-in/': typeof AuthedCheckInIndexRoute
   '/expense/': typeof AuthedExpenseIndexRoute
+  '/gym/': typeof AuthedGymIndexRoute
   '/health/': typeof AuthedHealthIndexRoute
   '/workout/': typeof AuthedWorkoutIndexRoute
+  '/gym/session/$id': typeof AuthedGymSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/': typeof AuthedIndexRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
+  '/gym/$date': typeof AuthedGymDateRoute
+  '/gym/history': typeof AuthedGymHistoryRoute
   '/gym/library': typeof AuthedGymLibraryRoute
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/check-in': typeof AuthedCheckInIndexRoute
   '/expense': typeof AuthedExpenseIndexRoute
+  '/gym': typeof AuthedGymIndexRoute
   '/health': typeof AuthedHealthIndexRoute
   '/workout': typeof AuthedWorkoutIndexRoute
+  '/gym/session/$id': typeof AuthedGymSessionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -114,14 +146,18 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/check-in/$date': typeof AuthedCheckInDateRoute
+  '/_authed/gym/$date': typeof AuthedGymDateRoute
+  '/_authed/gym/history': typeof AuthedGymHistoryRoute
   '/_authed/gym/library': typeof AuthedGymLibraryRoute
   '/_authed/health/$date': typeof AuthedHealthDateRoute
   '/_authed/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_authed/check-in/': typeof AuthedCheckInIndexRoute
   '/_authed/expense/': typeof AuthedExpenseIndexRoute
+  '/_authed/gym/': typeof AuthedGymIndexRoute
   '/_authed/health/': typeof AuthedHealthIndexRoute
   '/_authed/workout/': typeof AuthedWorkoutIndexRoute
+  '/_authed/gym/session/$id': typeof AuthedGymSessionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -129,41 +165,53 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/check-in/$date'
+    | '/gym/$date'
+    | '/gym/history'
     | '/gym/library'
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
     | '/check-in/'
     | '/expense/'
+    | '/gym/'
     | '/health/'
     | '/workout/'
+    | '/gym/session/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/'
     | '/check-in/$date'
+    | '/gym/$date'
+    | '/gym/history'
     | '/gym/library'
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
     | '/check-in'
     | '/expense'
+    | '/gym'
     | '/health'
     | '/workout'
+    | '/gym/session/$id'
   id:
     | '__root__'
     | '/_authed'
     | '/login'
     | '/_authed/'
     | '/_authed/check-in/$date'
+    | '/_authed/gym/$date'
+    | '/_authed/gym/history'
     | '/_authed/gym/library'
     | '/_authed/health/$date'
     | '/_authed/workout/$date'
     | '/api/auth/$'
     | '/_authed/check-in/'
     | '/_authed/expense/'
+    | '/_authed/gym/'
     | '/_authed/health/'
     | '/_authed/workout/'
+    | '/_authed/gym/session/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -216,6 +264,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedExpenseIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/gym/': {
+      id: '/_authed/gym/'
+      path: '/gym'
+      fullPath: '/gym/'
+      preLoaderRoute: typeof AuthedGymIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/gym/$date': {
+      id: '/_authed/gym/$date'
+      path: '/gym/$date'
+      fullPath: '/gym/$date'
+      preLoaderRoute: typeof AuthedGymDateRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/gym/history': {
+      id: '/_authed/gym/history'
+      path: '/gym/history'
+      fullPath: '/gym/history'
+      preLoaderRoute: typeof AuthedGymHistoryRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/gym/library': {
       id: '/_authed/gym/library'
       path: '/gym/library'
@@ -258,31 +327,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/gym/session/$id': {
+      id: '/_authed/gym/session/$id'
+      path: '/gym/session/$id'
+      fullPath: '/gym/session/$id'
+      preLoaderRoute: typeof AuthedGymSessionIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
 interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCheckInDateRoute: typeof AuthedCheckInDateRoute
+  AuthedGymDateRoute: typeof AuthedGymDateRoute
+  AuthedGymHistoryRoute: typeof AuthedGymHistoryRoute
   AuthedGymLibraryRoute: typeof AuthedGymLibraryRoute
   AuthedHealthDateRoute: typeof AuthedHealthDateRoute
   AuthedWorkoutDateRoute: typeof AuthedWorkoutDateRoute
   AuthedCheckInIndexRoute: typeof AuthedCheckInIndexRoute
   AuthedExpenseIndexRoute: typeof AuthedExpenseIndexRoute
+  AuthedGymIndexRoute: typeof AuthedGymIndexRoute
   AuthedHealthIndexRoute: typeof AuthedHealthIndexRoute
   AuthedWorkoutIndexRoute: typeof AuthedWorkoutIndexRoute
+  AuthedGymSessionIdRoute: typeof AuthedGymSessionIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCheckInDateRoute: AuthedCheckInDateRoute,
+  AuthedGymDateRoute: AuthedGymDateRoute,
+  AuthedGymHistoryRoute: AuthedGymHistoryRoute,
   AuthedGymLibraryRoute: AuthedGymLibraryRoute,
   AuthedHealthDateRoute: AuthedHealthDateRoute,
   AuthedWorkoutDateRoute: AuthedWorkoutDateRoute,
   AuthedCheckInIndexRoute: AuthedCheckInIndexRoute,
   AuthedExpenseIndexRoute: AuthedExpenseIndexRoute,
+  AuthedGymIndexRoute: AuthedGymIndexRoute,
   AuthedHealthIndexRoute: AuthedHealthIndexRoute,
   AuthedWorkoutIndexRoute: AuthedWorkoutIndexRoute,
+  AuthedGymSessionIdRoute: AuthedGymSessionIdRoute,
 }
 
 const AuthedRouteWithChildren =

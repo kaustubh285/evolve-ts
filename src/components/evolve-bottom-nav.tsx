@@ -4,7 +4,7 @@ import { LinkAnchor } from "./links";
 import { NAV_ITEMS } from "./nav-items";
 
 // Phone order (thumb-reach): Check-in first, Home second.
-const ORDER = ["/check-in", "/", "/workout", "/health"] as const;
+const ORDER = ["/check-in", "/", "/gym", "/health"] as const;
 const ITEMS = ORDER.flatMap((to) => NAV_ITEMS.filter((item) => item.to === to));
 
 /** Phone navigation: icon + label tabs along the bottom (AppShell.Footer, hidden from `sm`). */
