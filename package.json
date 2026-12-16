@@ -14,6 +14,7 @@
 		"lint": "biome lint",
 		"check": "biome check",
 		"test": "bun test",
+		"check:auth-surface": "bun scripts/check-auth-surface.ts",
 		"start": "node .output/server/index.mjs",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",

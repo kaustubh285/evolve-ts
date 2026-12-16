@@ -1,7 +1,7 @@
 # Railway config-as-code: HOW Railway builds and runs the service.
-# The image itself is defined by the Dockerfile (Tailscale + app + migrations).
-# Not configurable here — set in the Railway dashboard (see .local/prod-deploy.md):
-#   volume at /var/lib/tailscale, environment variables, networking (no public domain).
+# The image itself is defined by the Dockerfile (app + migrations + patches).
+# Not configurable here, set in the Railway dashboard (see docs/deploy-public.md):
+#   environment variables, networking (the custom domain, target port 3000).
 
 [build]
 builder = "DOCKERFILE"
@@ -9,11 +9,12 @@ dockerfilePath = "Dockerfile"
 
 [deploy]
 # No startCommand: the Dockerfile's CMD (scripts/start.sh) does
-# tailscale up → tailscale serve → migrations → app.
+# migrations → patches → app.
 
-# No healthcheckPath on purpose: the app listens on 127.0.0.1 inside the container
-# (only `tailscale serve` reaches it), so Railway's probe could never connect and
-# every deploy would be marked failed. A broken start fails loudly anyway (set -e).
+# Railway waits for this to answer 200 before switching traffic to a new deploy.
+# Better Auth's own "ok" endpoint: no session or DB query needed.
+healthcheckPath = "/api/auth/ok"
+healthcheckTimeout = 120
 
 # Crash → restart. A failing migration exits non-zero too, so cap the retries.
 restartPolicyType = "ON_FAILURE"

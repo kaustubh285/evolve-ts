@@ -27,21 +27,27 @@ const EnvSchema = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
-  // IPs/CIDRs of reverse proxies in front of the app (comma-separated). Default: a proxy
-  // on the same machine/container (e.g. `tailscale serve` → localhost).
-  TRUSTED_PROXIES: z
+  // Header that carries the client's IP, set by the proxy in front of the app. Rate limits
+  // count per IP, so this must be a header the proxy sets and a client can't forge.
+  // Railway's edge sets X-Real-IP (one IP). Comma-separated list, tried in order.
+  CLIENT_IP_HEADERS: z
     .string()
-    .default("127.0.0.1,::1")
+    .default("x-real-ip")
     .transform((s) =>
       s
         .split(",")
-        .map((p) => p.trim())
+        .map((h) => h.trim().toLowerCase())
         .filter(Boolean),
     ),
   // Whose "today" the app uses (IANA name). Server runs in UTC; this keeps days aligned with you.
   APP_TIMEZONE: z.string().default("Europe/London"),
-  // Only these emails can create an account (comma-separated). Enforced in auth.ts.
-  // Only these emails can create an account. Forgiving on purpose (values get pasted into
+  // Sign-ups are closed unless this is "true". Enforced in auth.ts, for every way a user
+  // row can be created. Open them only to add an account, then close them again.
+  SIGNUPS_ENABLED: z
+    .string()
+    .default("false")
+    .transform((s) => s.trim().toLowerCase() === "true"),
+  // While sign-ups are open, only these emails can create an account. Forgiving on purpose (values get pasted into
   // dashboards): separators can be commas, semicolons or whitespace; quotes are ignored.
   ALLOWED_EMAILS: z.string().transform((s) =>
     s

@@ -1,0 +1,240 @@
+// Calls a RUNNING production build with no session cookie and fails if anything works
+// that shouldn't. CI runs it (checks.yml, "Auth surface"); locally:
+//   bun run build, start .output/server/index.mjs with NODE_ENV=production, then
+//   AUTH_SURFACE_URL=http://127.0.0.1:3300 bun run check:auth-surface
+//
+// What it checks:
+//   1. Every server function in the build's manifest: needs a session (redirects to
+//      /login), except the public ones in src/lib/auth-surface.ts, which return nothing private.
+//   2. Every page under _authed redirects to /login.
+//   3. Better Auth endpoints that need a session refuse, and sign-up is closed.
+//   4. Sign-in is rate limited per client IP.
+// Sign-ups must be closed on the server under test (the default).
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fromJSON } from "seroval";
+import { PUBLIC_SERVER_FNS } from "../src/lib/auth-surface";
+
+const BASE = (process.env.AUTH_SURFACE_URL ?? "http://127.0.0.1:3300").replace(
+  /\/$/,
+  "",
+);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Same-origin, like the app's own pages: TanStack Start and Better Auth refuse
+// cross-site requests outright (403), which would hide whether the auth check works.
+const ORIGIN = { Origin: BASE, "x-real-ip": "203.0.113.10" };
+
+const failures: string[] = [];
+let passed = 0;
+function check(ok: boolean, what: string, detail = "") {
+  if (ok) passed++;
+  else failures.push(detail ? `${what}: ${detail}` : what);
+}
+
+// ── 1. Server functions ──────────────────────────────────────────────────────
+// The build's manifest: { "<id>": { functionName: "<name>_createServerFn_handler", ... } }
+const ssr = readFileSync(join(ROOT, ".output/server/_ssr/ssr.mjs"), "utf8");
+const fns = [
+  ...ssr.matchAll(
+    /"(\w+)":\s*\{\s*functionName:\s*"(\w+)_createServerFn_handler"/g,
+  ),
+].map((m) => ({ id: m[1] as string, name: m[2] as string }));
+check(
+  fns.length > 30,
+  "server function manifest",
+  `found only ${fns.length} (did the build format change?)`,
+);
+
+/** Calls one server function with no payload. Tries GET, then POST if it wants POST. */
+async function callFn(id: string) {
+  const url = `${BASE}/_serverFn/${id}`;
+  const headers = { ...ORIGIN, "x-tsr-serverFn": "true" };
+  let res = await fetch(url, { headers, redirect: "manual" });
+  if (res.status === 405)
+    res = await fetch(url, { method: "POST", headers, redirect: "manual" });
+  return { status: res.status, body: await res.text() };
+}
+
+/** A server function's serialized return value (TanStack Start wraps it in { result }). */
+function decodeResult(body: string): unknown {
+  const node = JSON.parse(body);
+  return (fromJSON({ t: node, f: 0, m: [] }) as { result?: unknown }).result;
+}
+
+const PUBLIC_RESULTS: Record<string, unknown> = {
+  hasSession: false,
+  getViewer: null,
+  signupsOpen: false,
+};
+
+for (const fn of fns) {
+  const { status, body } = await callFn(fn.id);
+  if (fn.name in PUBLIC_SERVER_FNS) {
+    let result: unknown;
+    try {
+      result = decodeResult(body);
+    } catch {
+      result = `undecodable: ${body.slice(0, 120)}`;
+    }
+    check(
+      status === 200 && result === PUBLIC_RESULTS[fn.name],
+      `public ${fn.name}`,
+      `expected ${JSON.stringify(PUBLIC_RESULTS[fn.name])}, got ${status} ${JSON.stringify(result)}`,
+    );
+    continue;
+  }
+  // authMiddleware throws redirect("/login"); Start sends it as a serialized redirect.
+  const redirected =
+    /"isSerializedRedirect":true/.test(body) && /"to":"\/login"/.test(body);
+  check(
+    redirected,
+    `server function ${fn.name}`,
+    `no redirect to /login: ${status} ${body.slice(0, 160)}`,
+  );
+}
+for (const name of Object.keys(PUBLIC_RESULTS)) {
+  check(
+    name in PUBLIC_SERVER_FNS,
+    `PUBLIC_RESULTS.${name}`,
+    "not in PUBLIC_SERVER_FNS",
+  );
+}
+
+// ── 2. Pages ─────────────────────────────────────────────────────────────────
+// Every full path from the generated route tree, with sample params filled in.
+const tree = readFileSync(join(ROOT, "src/routeTree.gen.ts"), "utf8");
+const fullPaths = tree.slice(
+  tree.indexOf("fullPaths:"),
+  tree.indexOf("fileRoutesByTo:"),
+);
+const pages = [...fullPaths.matchAll(/'([^']+)'/g)]
+  .map((m) => m[1] as string)
+  .filter((p) => p !== "/login" && !p.startsWith("/api/"))
+  .map((p) =>
+    p
+      .replace("$date", "2026-12-16")
+      .replace("$id", "00000000-0000-4000-8000-000000000000"),
+  );
+check(
+  pages.length > 10,
+  "page list",
+  `found only ${pages.length} pages in routeTree.gen.ts`,
+);
+
+/** Follows up to 3 redirects (old /workout URLs hop to /gym first); returns the hops. */
+async function redirectsOf(page: string) {
+  const hops: string[] = [];
+  let url = new URL(page, BASE);
+  for (let i = 0; i < 3; i++) {
+    const res = await fetch(url, { headers: ORIGIN, redirect: "manual" });
+    const to = res.headers.get("location");
+    if (res.status < 300 || res.status >= 400 || !to) {
+      hops.push(String(res.status));
+      break;
+    }
+    url = new URL(to, url);
+    hops.push(url.pathname);
+    if (url.pathname === "/login") break;
+  }
+  return hops;
+}
+
+for (const page of new Set(pages)) {
+  const hops = await redirectsOf(page);
+  check(
+    hops.at(-1) === "/login",
+    `page ${page}`,
+    `expected a redirect to /login, got ${hops.join(" → ")}`,
+  );
+}
+
+// ── 3. Better Auth ───────────────────────────────────────────────────────────
+async function authCall(
+  path: string,
+  method: "GET" | "POST",
+  body?: unknown,
+  ip = ORIGIN["x-real-ip"],
+) {
+  const res = await fetch(`${BASE}/api/auth${path}`, {
+    method,
+    headers: {
+      ...ORIGIN,
+      "x-real-ip": ip,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+const session = await authCall("/get-session", "GET");
+check(
+  session.status === 200 && session.text.trim() === "null",
+  "get-session without a cookie",
+  `${session.status} ${session.text.slice(0, 80)}`,
+);
+for (const [path, method, body] of [
+  ["/list-sessions", "GET", undefined],
+  ["/update-user", "POST", { name: "x" }],
+  [
+    "/change-password",
+    "POST",
+    { currentPassword: "x", newPassword: "yyyyyyyy" },
+  ],
+  ["/revoke-sessions", "POST", {}],
+] as const) {
+  const r = await authCall(path, method, body, "203.0.113.20");
+  check(
+    r.status === 401,
+    `${path} without a cookie`,
+    `expected 401, got ${r.status}`,
+  );
+}
+// Closed even for an allowlisted email: sign-ups are off unless SIGNUPS_ENABLED=true.
+const allowed =
+  (process.env.ALLOWED_EMAILS ?? "").split(/[\s,;]+/).find(Boolean) ??
+  "ci@example.com";
+const signUp = await authCall(
+  "/sign-up/email",
+  "POST",
+  { email: allowed, password: "surface-check-password", name: "Surface check" },
+  "203.0.113.30",
+);
+check(
+  signUp.status === 403,
+  "sign-up (allowlisted email, sign-ups closed)",
+  `expected 403, got ${signUp.status}`,
+);
+
+// ── 4. Rate limit ────────────────────────────────────────────────────────────
+// 5 sign-in attempts a minute per IP; the 6th is refused. A different IP isn't.
+const wrong = { email: "nobody@example.test", password: "wrong-password" };
+const statuses: number[] = [];
+for (let i = 0; i < 6; i++)
+  statuses.push(
+    (await authCall("/sign-in/email", "POST", wrong, "203.0.113.40")).status,
+  );
+check(
+  statuses.slice(0, 5).every((s) => s === 401) && statuses[5] === 429,
+  "sign-in rate limit (6 tries, one IP)",
+  `got ${statuses.join(", ")}`,
+);
+const otherIp = await authCall("/sign-in/email", "POST", wrong, "203.0.113.41");
+check(
+  otherIp.status === 401,
+  "sign-in from another IP isn't blocked",
+  `got ${otherIp.status}`,
+);
+
+// ── Result ───────────────────────────────────────────────────────────────────
+console.log(
+  `[auth-surface] ${fns.length} server functions, ${new Set(pages).size} pages, ${passed} checks passed`,
+);
+if (failures.length > 0) {
+  for (const f of failures) console.error(`[auth-surface] FAIL ${f}`);
+  process.exit(1);
+}
+console.log(
+  "[auth-surface] OK: nothing works without a session except the public list",
+);

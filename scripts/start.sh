@@ -1,30 +1,9 @@
 #!/bin/sh
-# Container entrypoint: join the tailnet, expose the app over it, migrate, start, self-check.
+# Container entrypoint: migrate, run patches, start the app, self-check.
 set -e
 
-# The app listens on all container interfaces. On Railway that's the platform's normal
-# pattern (a loopback-only socket was never reached there). It stays tailnet-only because
-# the service has NO Railway domain and NO TCP proxy: the only way in is tailscale serve.
+# Railway's edge proxy (HTTPS, custom domain) forwards public traffic to this port.
 APP_PORT=3000
-
-if [ "$SKIP_TAILSCALE" = "1" ]; then
-  # Local `docker run` testing only (no tailnet). Never set this on Railway.
-  echo "[start] SKIP_TAILSCALE=1 — no tailnet (local testing)"
-else
-  mkdir -p /var/lib/tailscale
-  # Railway blocks UDP (netcheck: "UDP is blocked") and the direct path dropped large
-  # packets, which broke TLS. Always go through Tailscale's DERP relays (TCP) instead.
-  export TS_DEBUG_ALWAYS_USE_DERP=true
-  # No TUN device in the container → userspace networking. State on the volume →
-  # same tailnet device and name across deploys. tailscaled is very chatty: keep its
-  # logs in a file (last run only) instead of flooding the shared output with the app.
-  tailscaled --tun=userspace-networking --statedir=/var/lib/tailscale \
-    --socket=/tmp/tailscaled.sock >/tmp/tailscaled.log 2>&1 &
-  tailscale --socket=/tmp/tailscaled.sock up \
-    --auth-key="${TS_AUTHKEY:?TS_AUTHKEY is not set}" --hostname="${TS_HOSTNAME:-evolve}"
-  # HTTPS with a real ts.net cert → the app. Re-applied each start (idempotent).
-  tailscale --socket=/tmp/tailscaled.sock serve --bg --https=443 "http://127.0.0.1:${APP_PORT}"
-fi
 
 # Fail the deploy (instead of serving errors) if the DB is unreachable or a migration breaks.
 MIGRATIONS_DIR=/app/migrations node /app/migrate.mjs
@@ -50,12 +29,12 @@ const deadline = Date.now() + 60000;
   let last = "";
   while (Date.now() < deadline) {
     try {
-      // With the client-IP header tailscale serve adds to real requests — otherwise Better
-      // Auth logs its one-time "could not determine a client IP" warning for THIS request
-      // and would hide whether real requests have the problem.
+      // With the client-IP header Railway adds to real requests. Otherwise Better Auth logs
+      // its one-time "could not determine a client IP" warning for THIS request and would
+      // hide whether real requests have the problem.
       const r = await fetch(url, {
         signal: AbortSignal.timeout(5000),
-        headers: { "x-forwarded-for": "127.0.0.1" },
+        headers: { "x-real-ip": "127.0.0.1" },
       });
       console.log("[selfcheck] OK — app answered", r.status, "on", url);
       return;
