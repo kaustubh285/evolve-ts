@@ -15,6 +15,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedCheckInIndexRouteImport } from './routes/_authed/check-in/index'
 import { Route as AuthedCheckInDateRouteImport } from './routes/_authed/check-in/$date'
 import { Route as AuthedExpenseIndexRouteImport } from './routes/_authed/expense/index'
+import { Route as AuthedGymLibraryRouteImport } from './routes/_authed/gym/library'
 import { Route as AuthedHealthIndexRouteImport } from './routes/_authed/health/index'
 import { Route as AuthedHealthDateRouteImport } from './routes/_authed/health/$date'
 import { Route as AuthedWorkoutIndexRouteImport } from './routes/_authed/workout/index'
@@ -50,6 +51,11 @@ const AuthedExpenseIndexRoute = AuthedExpenseIndexRouteImport.update({
   path: '/expense/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedGymLibraryRoute = AuthedGymLibraryRouteImport.update({
+  id: '/gym/library',
+  path: '/gym/library',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedHealthIndexRoute = AuthedHealthIndexRouteImport.update({
   id: '/health/',
   path: '/health/',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
+  '/gym/library': typeof AuthedGymLibraryRoute
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/': typeof AuthedIndexRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
+  '/gym/library': typeof AuthedGymLibraryRoute
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/check-in/$date': typeof AuthedCheckInDateRoute
+  '/_authed/gym/library': typeof AuthedGymLibraryRoute
   '/_authed/health/$date': typeof AuthedHealthDateRoute
   '/_authed/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/check-in/$date'
+    | '/gym/library'
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/'
     | '/check-in/$date'
+    | '/gym/library'
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authed/'
     | '/_authed/check-in/$date'
+    | '/_authed/gym/library'
     | '/_authed/health/$date'
     | '/_authed/workout/$date'
     | '/api/auth/$'
@@ -204,6 +216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedExpenseIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/gym/library': {
+      id: '/_authed/gym/library'
+      path: '/gym/library'
+      fullPath: '/gym/library'
+      preLoaderRoute: typeof AuthedGymLibraryRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/health/': {
       id: '/_authed/health/'
       path: '/health'
@@ -245,6 +264,7 @@ declare module '@tanstack/react-router' {
 interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCheckInDateRoute: typeof AuthedCheckInDateRoute
+  AuthedGymLibraryRoute: typeof AuthedGymLibraryRoute
   AuthedHealthDateRoute: typeof AuthedHealthDateRoute
   AuthedWorkoutDateRoute: typeof AuthedWorkoutDateRoute
   AuthedCheckInIndexRoute: typeof AuthedCheckInIndexRoute
@@ -256,6 +276,7 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCheckInDateRoute: AuthedCheckInDateRoute,
+  AuthedGymLibraryRoute: AuthedGymLibraryRoute,
   AuthedHealthDateRoute: AuthedHealthDateRoute,
   AuthedWorkoutDateRoute: AuthedWorkoutDateRoute,
   AuthedCheckInIndexRoute: AuthedCheckInIndexRoute,
