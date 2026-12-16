@@ -31,7 +31,14 @@ jobs:
       - name: Typecheck
         run: bunx tsc --noEmit -p .
 
+      # Some tests import src/env.ts, which exits without these. Dummy values: no test
+      # connects to a database or signs anyone in.
       - name: Unit tests
+        env:
+          DATABASE_URL: postgres://postgres:unused@localhost:5432/unused
+          BETTER_AUTH_URL: http://localhost:3000
+          BETTER_AUTH_SECRET: ci-dummy-secret
+          ALLOWED_EMAILS: ci@example.com
         run: bun test
 
   migrations:
