@@ -11,7 +11,7 @@ type DaySkipControlProps = {
 
 /**
  * On a past day with nothing logged: "Skip this day". On a skipped day: a badge and
- * "Unskip". Renders nothing for days with data (logging anything un-skips a day anyway).
+ * "Unskip". Renders nothing for days with data (they count as filled).
  */
 export function DaySkipControl({ date, status }: DaySkipControlProps) {
   const router = useRouter();

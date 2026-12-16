@@ -20,6 +20,10 @@ type CheckInRow = typeof checkIn.$inferSelect;
  * Makes sure the day has a check-in (an empty one if not), so a day where only food or
  * medication was logged still shows in the check-in list and counts in the week's stats:
  * those list check-in rows, and attach meals / medications to them by date.
+ *
+ * Callers are logging something on `date`, so this also clears a skipped marker: the day
+ * stays un-skipped even if that entry is deleted later. (Workouts and health events don't
+ * come through here, so deleting the only workout on a once-skipped day shows "Skipped" again.)
  */
 export async function ensureCheckIn(
   exec: typeof db | Tx,
@@ -29,9 +33,11 @@ export async function ensureCheckIn(
   await exec
     .insert(checkIn)
     .values({ userId, date })
-    .onConflictDoNothing({
+    .onConflictDoUpdate({
       target: [checkIn.userId, checkIn.date],
-      where: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
+      targetWhere: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
+      set: { skippedAt: null },
+      setWhere: sql`${checkIn.skippedAt} is not null`, // only write when there's a marker to clear
     });
 }
 

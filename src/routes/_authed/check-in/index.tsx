@@ -43,9 +43,11 @@ export const Route = createFileRoute("/_authed/check-in/")({
       from,
       timeZone: context.timeZone,
       todayDay,
-      // Every past day in the range, newest first. Today has its own box above, and
-      // future days have nothing to show yet.
-      recent: range.days.filter((d) => d.date < today),
+      // Every past day in the range, newest first, plus future days that already have
+      // something logged. Today has its own box above; empty future days have nothing to show.
+      recent: range.days.filter(
+        (d) => d.date < today || (d.date > today && d.status === "filled"),
+      ),
     };
   },
 });

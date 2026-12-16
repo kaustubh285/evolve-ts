@@ -8,6 +8,11 @@ type CheckInRow = typeof checkIn.$inferSelect;
 /** One calendar day: its check-in row (if any) and everything else logged on that date. */
 export type DayLike = {
   checkIn: CheckInRow | null;
+  /**
+   * The old food text, set only while it's still shown in the UI (before backfill 0001
+   * has copied it into meal rows; see legacy.db.ts). After that the meal rows count.
+   */
+  legacyMeal?: string | null;
   workouts: unknown[];
   healthEvents: unknown[];
   meals: unknown[];
@@ -23,17 +28,30 @@ export type DayStatus = "filled" | "skipped" | "empty";
 
 const has = (v: unknown) => v != null && v !== "";
 
-/** Did the check-in row itself get any field filled in? */
-function checkInHasData(c: CheckInRow): boolean {
+/**
+ * The check-in fields that count as "something logged". Partial: a save input fits too.
+ * Not the old `meal` text or `proteinAt*` ticks: backfill 0001 copied them into meal rows
+ * and kept the columns, which the UI no longer shows (old meal text: see DayLike).
+ */
+type CheckInFields = Partial<
+  Pick<
+    CheckInRow,
+    | "sleepStart"
+    | "sleepEnd"
+    | "sleepQuality"
+    | "waterIntake"
+    | "steps"
+    | "bodyWeightKg"
+    | "notes"
+  >
+>;
+
+/** Did the check-in itself (a row, or what's being saved) get any field filled in? */
+export function checkInHasData(c: CheckInFields): boolean {
   return (
     has(c.sleepStart) ||
     has(c.sleepEnd) ||
     has(c.sleepQuality) ||
-    has(c.meal) ||
-    // The form always sends false for these old protein flags, so only "yes" counts.
-    c.proteinAtBreakfast === true ||
-    c.proteinAtLunch === true ||
-    c.proteinAtDinner === true ||
     has(c.waterIntake) ||
     has(c.steps) ||
     has(c.bodyWeightKg) ||
@@ -45,6 +63,7 @@ function checkInHasData(c: CheckInRow): boolean {
 export function isDayFilled(day: DayLike): boolean {
   return (
     (day.checkIn != null && checkInHasData(day.checkIn)) ||
+    has(day.legacyMeal?.trim()) ||
     day.workouts.length > 0 ||
     day.healthEvents.length > 0 ||
     day.meals.length > 0 ||
@@ -58,9 +77,17 @@ export function dayStatus(day: DayLike): DayStatus {
   return day.checkIn?.skippedAt ? "skipped" : "empty";
 }
 
+/**
+ * How many days `from` → `to` spans, inclusive ("2026-12-01".."2026-12-03" → 3).
+ * 0 when `from` is after `to` or either date is invalid. Counted from timestamps, not by
+ * comparing strings: past year 9999 ISO strings stop sorting like dates.
+ */
+export function dayCount(from: string, to: string): number {
+  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+  return ms >= 0 ? Math.round(ms / 86_400_000) + 1 : 0; // NaN >= 0 is false
+}
+
 /** Every date from `from` to `to`, inclusive, oldest first. Empty when `from` is after `to`. */
 export function datesBetween(from: string, to: string): string[] {
-  const out: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
-  return out;
+  return Array.from({ length: dayCount(from, to) }, (_, i) => addDays(from, i));
 }

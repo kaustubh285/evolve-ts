@@ -65,6 +65,7 @@ function RouteComponent() {
 						date={date}
 						status={dayStatus({
 							checkIn,
+							legacyMeal,
 							workouts,
 							healthEvents,
 							meals,

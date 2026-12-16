@@ -98,13 +98,14 @@ export const applyQuickEntry = createServerFn({ method: "POST" })
     }
 
     // Undefined keys are skipped by Drizzle, so untouched fields keep their values.
+    // Every branch logs something, so it also clears a skipped marker (like saveCheckIn).
     const [row] = await db
       .insert(checkIn)
       .values({ userId, date: data.date, ...insert })
       .onConflictDoUpdate({
         target: [checkIn.userId, checkIn.date],
         targetWhere: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
-        set: { ...update, updatedAt: new Date() }, // $onUpdate doesn't fire on upserts
+        set: { ...update, skippedAt: null, updatedAt: new Date() }, // $onUpdate doesn't fire on upserts
       })
       .returning();
     return row;

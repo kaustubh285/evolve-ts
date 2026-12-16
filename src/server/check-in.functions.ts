@@ -10,7 +10,8 @@ import {
   transaction,
 } from "#/db/schema";
 import env from "#/env";
-import { addDays, todayIso } from "#/lib/dates";
+import { todayIso } from "#/lib/dates";
+import { checkInHasData, dayCount } from "#/lib/day-status";
 import { checkInInput } from "#/lib/zod-schemas/check-in";
 import { dayInput, isoDate } from "#/lib/zod-schemas/common";
 import { daysInRange, withDayEntries } from "./check-in.db";
@@ -133,13 +134,16 @@ export const saveCheckIn = createServerFn({ method: "POST" })
   .validator(checkInInput)
   .handler(async ({ data, context }) => {
     const { date, ...fields } = data;
+    // Logging something on a skipped day un-skips it for good, so clearing the data
+    // later leaves a neutral day, not "Skipped". Saving an empty form keeps the marker.
+    const unskip = checkInHasData(fields) ? { skippedAt: null } : {};
     const [row] = await db
       .insert(checkIn)
       .values({ userId: context.userId, date, ...fields })
       .onConflictDoUpdate({
         target: [checkIn.userId, checkIn.date],
         targetWhere: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
-        set: { ...fields, updatedAt: new Date() }, // $onUpdate doesn't fire on upserts
+        set: { ...fields, ...unskip, updatedAt: new Date() }, // $onUpdate doesn't fire on upserts
       })
       .returning();
     return row;
@@ -204,7 +208,7 @@ const dayRange = z
   .refine((v) => v.from <= v.to, {
     message: "`from` must be on or before `to`",
   })
-  .refine((v) => addDays(v.from, MAX_RANGE_DAYS - 1) >= v.to, {
+  .refine((v) => dayCount(v.from, v.to) <= MAX_RANGE_DAYS, {
     message: `At most ${MAX_RANGE_DAYS} days at a time`,
   });
 
@@ -241,6 +245,17 @@ export const skipDays = createServerFn({ method: "POST" })
           target: [checkIn.userId, checkIn.date],
           targetWhere: sql`${checkIn.deletedAt} is null`, // must match the partial unique index
           set: { skippedAt: now, updatedAt: now }, // $onUpdate doesn't fire on upserts
+          // The statuses above were read a moment ago. If a save filled the row since,
+          // leave it alone. (Same rule as checkInHasData, checked at write time.)
+          // Known gap: a meal, medication, workout or health event saved in that same
+          // moment isn't checked here, so such a day could still get the marker.
+          setWhere: sql`${checkIn.sleepStart} is null
+            and ${checkIn.sleepEnd} is null
+            and ${checkIn.sleepQuality} is null
+            and ${checkIn.waterIntake} is null
+            and ${checkIn.steps} is null
+            and ${checkIn.bodyWeightKg} is null
+            and coalesce(${checkIn.notes}, '') = ''`,
         });
     }
     return { skipped: toSkip.length, kept: days.length - toSkip.length };

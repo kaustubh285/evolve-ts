@@ -37,8 +37,9 @@ export const checkIn = pgTable(
     notes: text(),
 
     // Set when the day was marked skipped (one action can skip a range of days).
-    // Only ever set on days with nothing logged; a day that has data counts as
-    // filled whatever this says (see lib/day-status.ts).
+    // Only set on days with nothing logged, and cleared when check-in fields, meals or
+    // medications are logged. A day with data counts as filled whatever this says
+    // (see lib/day-status.ts).
     skippedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
