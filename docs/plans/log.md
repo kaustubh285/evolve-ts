@@ -48,7 +48,7 @@ After-deploy check (16 Dec 2026, read-only query on production): patch 0002 ran 
 
 ## T2: D-Terra logger, online first (evolve)
 
-Status (16 Dec 2026): built on branch `t2-d-terra-logger`, PR open, not merged. "Done when" (a real session logged in Evolve instead of Strong) is still to check after the deploy.
+Status (16 Dec 2026): merged, PR #20 (branch `t2-d-terra-logger`). The deploy runs migration 0009. "Done when" (a real session logged in Evolve instead of Strong) is still to check after the deploy.
 
 - Migration `0009_d_terra_logger`: item status `planned` (in a draft or in progress, not done yet), `gym_session_item.replaces_item_id` (a swap points back at the busy item, which becomes `swapped`), and `gym_session.source_url` with a unique index per user, so Strong re-imports dedupe on sessions. A hand-written UPDATE at the end copies each imported workout's link onto its session.
 - Logger at `/gym/session/$id`. `/gym` opens today's open session, or today's page (`/gym/$date`: Repeat last session, Start empty session, plus what's already logged). Past dates work the same way, which replaces the old "add a past workout" form. History and the Strong import moved to `/gym/history`. `/workout` and `/workout/$date` redirect. Nav label: D-Terra.

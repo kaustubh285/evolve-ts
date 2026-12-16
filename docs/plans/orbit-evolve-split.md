@@ -28,7 +28,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O1. Orbit DB portability                             | orbit                | done, merged PR #19 |
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
-| T2. D-Terra logger (online)                          | evolve               | PR open             |
+| T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | not started         |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
@@ -55,7 +55,7 @@ Next steps, in order:
 1. ~~Evolve CI + Postgres 19 (chore, evolve)~~ done, PR #17. Notes in the [log](log.md#chore-evolve-ci--postgres-19-evolve).
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
-4. T2: PR open. Then log a real session in the gym (its "Done when"). Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
+4. T2: merged, PR #20. Left: deploy, then log a real session in the gym (its "Done when"). Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
 5. O4
 
 ## Why
@@ -212,7 +212,7 @@ Status: done, merged PR #15. Notes in the [log](log.md#t1-d-terra-library--data-
 
 **Done when:** I log a full real session in Evolve instead of Strong.
 
-Status: built, PR open. The real-session check waits for the deploy. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
+Status: merged PR #20. The real-session check waits for the deploy. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve).
 
 ### T3: Evolve public + D-Terra coach via MCP (evolve)
 
