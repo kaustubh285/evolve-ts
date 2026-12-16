@@ -1,6 +1,7 @@
 export * from "./auth";
 export * from "./checkin";
 export * from "./expense";
+export * from "./gym";
 export * from "./health_event";
 export * from "./meal";
 export * from "./medication";

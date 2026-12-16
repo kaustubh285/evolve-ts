@@ -7,6 +7,7 @@ import env from "#/env";
 import { parseStrongExport, toWorkoutInput } from "#/lib/strong-import";
 import { idInput, isoDate } from "#/lib/zod-schemas/common";
 import { workoutInput } from "#/lib/zod-schemas/workout";
+import { deleteMirroredSession, mirrorWorkout } from "./gym.db";
 import { authMiddleware } from "./middleware";
 import { insertSets } from "./workout.db";
 
@@ -52,6 +53,8 @@ export const saveWorkout = createServerFn({ method: "POST" })
       }
 
       const savedSets = await insertSets(tx, saved.id, sets);
+      // Keep D-Terra's tables in step until T2 (see gym.db.ts).
+      await mirrorWorkout(tx, saved, savedSets);
 
       // Same shape as getCheckIn's workouts, so the UI can use either.
       return { ...saved, sets: savedSets };
@@ -111,7 +114,8 @@ export const importStrongWorkouts = createServerFn({ method: "POST" })
           })
           .returning();
         if (!row) return null;
-        await insertSets(tx, row.id, sets);
+        const savedSets = await insertSets(tx, row.id, sets);
+        await mirrorWorkout(tx, row, savedSets); // D-Terra, until T2
         return row;
       });
 
@@ -154,23 +158,27 @@ export const getWorkoutRange = createServerFn({ method: "GET" })
  * Soft delete: sets deletedAt, so every read (which filters deletedAt IS NULL) stops
  * seeing it. Its sets stay but are only ever read through the workout.
  * An imported workout can then be imported again (the sourceUrl index ignores deleted rows).
+ * Its mirrored D-Terra session is soft-deleted with it.
  */
 export const deleteWorkout = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(idInput)
   .handler(async ({ data: { id }, context: { userId } }) => {
-    const [deleted] = await db
-      .update(workout)
-      .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(workout.id, id),
-          eq(workout.userId, userId), // only your own
-          isNull(workout.deletedAt),
-        ),
-      )
-      .returning({ id: workout.id });
+    return db.transaction(async (tx) => {
+      const [deleted] = await tx
+        .update(workout)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(workout.id, id),
+            eq(workout.userId, userId), // only your own
+            isNull(workout.deletedAt),
+          ),
+        )
+        .returning({ id: workout.id });
 
-    if (!deleted) throw new Error("Workout not found");
-    return deleted;
+      if (!deleted) throw new Error("Workout not found");
+      await deleteMirroredSession(tx, deleted.id);
+      return deleted;
+    });
   });

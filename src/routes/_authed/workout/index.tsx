@@ -1,7 +1,8 @@
 import { Button, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { createFileRoute, linkOptions } from "@tanstack/react-router";
-import { ClipboardPaste } from "lucide-react";
+import { ClipboardPaste, Library } from "lucide-react";
 import { useState } from "react";
+import { LinkButton } from "#/components/links";
 import { PageWrapper } from "#/components/page-wrapper";
 import { RangeMiniCalendar } from "#/components/range-mini-calendar";
 import { ImportWorkoutModal } from "#/components/workout/import-workout-modal";
@@ -49,9 +50,21 @@ function RouteComponent() {
         { label: "Workouts" },
       ]}
       actions={
-        <Button leftSection={<ClipboardPaste size={16} />} onClick={openImport}>
-          Import workout
-        </Button>
+        <Group gap="xs">
+          <LinkButton
+            to="/gym/library"
+            variant="default"
+            leftSection={<Library size={16} />}
+          >
+            D-Terra library
+          </LinkButton>
+          <Button
+            leftSection={<ClipboardPaste size={16} />}
+            onClick={openImport}
+          >
+            Import workout
+          </Button>
+        </Group>
       }
     >
       <ImportWorkoutModal

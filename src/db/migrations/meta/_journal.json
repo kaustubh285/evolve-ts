@@ -57,6 +57,13 @@
       "when": 1797381942838,
       "tag": "0007_worthless_korath",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797418953127,
+      "tag": "0008_d_terra_gym",
+      "breakpoints": true
     }
   ]
 }
