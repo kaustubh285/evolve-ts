@@ -1,0 +1,1 @@
+ALTER TABLE "check_in" ADD COLUMN "skipped_at" timestamp with time zone;

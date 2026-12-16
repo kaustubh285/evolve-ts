@@ -15,18 +15,14 @@ import { formatMinutes, formatThousands } from "#/lib/format";
 import { PROTEIN_SLOTS, proteinBySlot } from "#/lib/insights";
 import { healthEventLabel } from "#/lib/zod-schemas/health-event";
 import { mealSlotLabel } from "#/lib/zod-schemas/meal";
-import type { CheckInRow } from "./form-context";
-import type { MealRow } from "./meal-list";
+import type { Day } from "#/server/check-in.db";
 
 type CheckInCompactProps = {
-  /** Workouts / health events are attached by getCheckInRange (linked by date). Optional so a bare row works too. */
-  checkIn: CheckInRow & {
-    workouts?: unknown[];
-    healthEvents?: HealthEventRow[];
-    meals?: MealRow[];
-    /** The old food text, set by the server only until the backfill has copied it. */
-    legacyMeal?: string | null;
-  };
+  /**
+   * One day from getDays: its check-in row (null when only workouts, meals etc. were
+   * logged) plus the entries that share its date.
+   */
+  day: Day;
   /** Zone to show times in (from router context), so server and browser render the same text. */
   timeZone: string;
   /** Small badge next to the date, e.g. "Today". Also highlights the card. */
@@ -51,12 +47,10 @@ function Stat({
 }
 
 /** One day at a glance. The whole card links to that day's check-in form. */
-export function CheckInCompact({
-  checkIn,
-  timeZone,
-  tag,
-}: CheckInCompactProps) {
-  const { sleepStart, sleepEnd } = checkIn;
+export function CheckInCompact({ day, timeZone, tag }: CheckInCompactProps) {
+  const { checkIn } = day;
+  const sleepStart = checkIn?.sleepStart ?? null;
+  const sleepEnd = checkIn?.sleepEnd ?? null;
   // sleepStart is already a Date — React can't render a Date, so format it to "HH:MM".
   const bed = sleepStart ? timeInZone(sleepStart, timeZone) : "–";
   const wake = sleepEnd ? timeInZone(sleepEnd, timeZone) : "–";
@@ -67,7 +61,7 @@ export function CheckInCompact({
         )
       : null;
 
-  const meals = checkIn.meals ?? [];
+  const meals = day.meals;
   const bySlot = proteinBySlot(meals);
   const protein = PROTEIN_SLOTS.map((slot) => ({
     name: mealSlotLabel(slot),
@@ -77,7 +71,7 @@ export function CheckInCompact({
   return (
     <LinkCard
       to="/check-in/$date"
-      params={{ date: checkIn.date }}
+      params={{ date: day.date }}
       withBorder
       padding="md"
       radius="md"
@@ -88,7 +82,7 @@ export function CheckInCompact({
     >
       <Stack gap="xs">
         <Group justify="space-between" wrap="nowrap">
-          <Text fw={600}>{formatIso(checkIn.date)}</Text>
+          <Text fw={600}>{formatIso(day.date)}</Text>
           {tag && (
             <Badge size="sm" variant="light">
               {tag}
@@ -127,17 +121,17 @@ export function CheckInCompact({
             ))}
           </Stat>
           <Stat icon={<Footprints size={16} />}>
-            {checkIn.steps != null ? formatThousands(checkIn.steps) : "–"}
+            {checkIn?.steps != null ? formatThousands(checkIn.steps) : "–"}
           </Stat>
           {/* Not logged every day, so only shown when there is one. */}
-          {checkIn.bodyWeightKg != null && (
+          {checkIn?.bodyWeightKg != null && (
             <Stat icon={<Scale size={16} />}>{checkIn.bodyWeightKg} kg</Stat>
           )}
         </Group>
 
         <DayEntriesLine
-          workouts={checkIn.workouts?.length ?? 0}
-          healthEvents={checkIn.healthEvents ?? []}
+          workouts={day.workouts.length}
+          healthEvents={day.healthEvents}
         />
 
         {/* What was eaten, in time order: "Poha · Vadapav, sandwich · Chips". */}
@@ -146,9 +140,9 @@ export function CheckInCompact({
             {meals.map((m) => m.description).join(" · ")}
           </Text>
         ) : (
-          checkIn.legacyMeal && (
+          day.legacyMeal && (
             <Text size="sm" c="dimmed" lineClamp={1}>
-              {checkIn.legacyMeal}
+              {day.legacyMeal}
             </Text>
           )
         )}
