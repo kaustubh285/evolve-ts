@@ -44,6 +44,8 @@ Status (16 Dec 2026): done on branch `d-terra-library`, PR #15, not merged. The 
 
 Update: PR #15 has since been merged.
 
+After-deploy check (16 Dec 2026, read-only query on production): patch 0002 ran at 11:12 UTC on the PR #15 deploy. 3 workouts became 3 gym sessions and 35 workout sets became 35 gym sets. `gym_exercise` has 41 rows (the catalog plus logged exercises). The deploy's log wasn't found, so the `NO LIBRARY DETAILS` check is still open: `SELECT name FROM gym_exercise WHERE source IS NULL` lists any exercise without library details.
+
 ## O3: Orbit auth, Clerk to better-auth (orbit)
 
 Status (16 Dec 2026): done before Phase 0 started, in Orbit PR #16 (merged 15 Dec 2026), with review follow-ups in PR #17. No Clerk package, env var or code is left; the nullable `users.clerk_uuid` column is the only trace. So the Clerk account can be deleted.
