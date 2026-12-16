@@ -28,12 +28,12 @@ Code side is done in T3a: sign-ups closed by default, rate limits per client IP,
 ## C. Check it's locked down (5 minutes)
 
 8. Open `https://evolve.example.com` and sign in. You'll need to sign in again on every device, because the old cookie belonged to the `ts.net` address. The login page shouldn't offer "Sign up".
-9. **Sign-ups are refused**, even for your allowlisted email (expect `403`):
+9. **Sign-ups are refused** (expect `403`). Use a made-up email, not yours: your account already exists, so your email gets "already exists" (`422`), which doesn't prove the lock.
 
    ```sh
    curl -s -o /dev/null -w "%{http_code}\n" -X POST https://evolve.example.com/api/auth/sign-up/email \
      -H 'content-type: application/json' -H 'Origin: https://evolve.example.com' \
-     -d '{"email":"you@example.com","password":"not-a-real-password","name":"x"}'
+     -d '{"email":"new-person@example.com","password":"not-a-real-password","name":"x"}'
    ```
 
 10. **The client IP can't be faked.** Railway's docs say `X-Real-IP` carries the client IP, but not whether a client-sent value is replaced. This sends 6 wrong sign-ins, each claiming a different IP:
@@ -46,7 +46,7 @@ Code side is done in T3a: sign-ups closed by default, rate limits per client IP,
     done; echo
     ```
 
-    - `401 401 401 401 401 429`: good. Railway replaced the fake IPs with yours, so the 6th try hit the limit.
+    - `401 401 401 401 401 429`: good. Railway replaced the fake IPs with yours, so the 6th try hit the limit. (Checked 16 Dec 2026: Railway does replace them.)
     - Six `401`s: the header can be faked, so the rate limit can be dodged. Tell Claude in a new T3a follow-up before going further.
     - Either way your own IP is blocked from signing in for about a minute afterwards.
 11. Check the deploy log for `[selfcheck] OK` and no `Rate limiting could not determine a client IP` warning after your own requests.

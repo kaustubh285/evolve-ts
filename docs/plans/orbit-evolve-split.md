@@ -29,7 +29,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a PR open         |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a live, T3b next  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
@@ -57,7 +57,7 @@ Next steps, in order:
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
-5. T3, as two PRs. T3a (public, locked down): PR open, then the manual steps in [deploy-public.md](../deploy-public.md). T3b (MCP coach): after T3a is merged and live.
+5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. T3b (MCP coach): next, branch `feat/t3b-dterra-mcp`.
 6. O4
 7. T4
 8. T5
@@ -260,7 +260,7 @@ Rules:
 
 **Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
 
-Status: split into two PRs. T3a (public, locked down) is built, PR open; going live is the manual steps in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) starts once T3a is live. Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve).
+Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) is next. Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve).
 
 ### T4: D-Terra offline, PWA + local persistence (evolve)
 
