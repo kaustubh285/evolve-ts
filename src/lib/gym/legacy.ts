@@ -17,13 +17,23 @@ export type LegacySet = {
 
 export type LegacyItem = { name: string; sets: LegacySet[] };
 
+/** Trims and collapses runs of spaces: "  Hammer   Curl " → "Hammer Curl". */
+export const cleanName = (s: string) => s.trim().replace(/\s+/g, " ");
+
+/**
+ * What makes two names the same exercise: case and spacing don't count, so "hammer curl
+ * (dumbbell)" typed in the old form is Hammer Curl (Dumbbell). The DB's unique index
+ * on gym_exercise is on lower(name) to match.
+ */
+export const nameKey = (s: string) => cleanName(s).toLowerCase();
+
 /**
  * Rebuilds the Strong name the import parser split up:
  * ("Lat Pulldown", "Cable") → "Lat Pulldown (Cable)". Each full name is its own exercise.
  */
 export function exerciseName(exercise: string, equipment: string | null) {
-  const name = exercise.trim();
-  const eq = equipment?.trim();
+  const name = cleanName(exercise);
+  const eq = equipment ? cleanName(equipment) : "";
   return eq ? `${name} (${eq})` : name;
 }
 
@@ -88,7 +98,7 @@ export function groupSetsIntoItems(sets: LegacySet[]): LegacyItem[] {
   for (const set of sets) {
     const name = exerciseName(set.exercise, set.equipment);
     const last = items.at(-1);
-    if (last && last.name === name) last.sets.push(set);
+    if (last && nameKey(last.name) === nameKey(name)) last.sets.push(set);
     else items.push({ name, sets: [set] });
   }
   return items;

@@ -69,8 +69,9 @@ export const gymExercise = pgTable(
     images: text().array().notNull().default(sql`'{}'::text[]`), // served paths, 0 or 2
   },
   (t) => [
+    // lower(name): case doesn't make a different exercise (see lib/gym/legacy.ts nameKey).
     uniqueIndex("gym_exercise_user_name_uq")
-      .on(t.userId, t.name)
+      .on(t.userId, sql`lower(${t.name})`)
       .where(sql`${t.deletedAt} is null`),
   ],
 );

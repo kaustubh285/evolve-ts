@@ -4,6 +4,7 @@
 
 import type { GymExerciseSource, GymTrackingType } from "#/lib/zod-schemas/gym";
 import catalog from "./exercise-catalog.json";
+import { nameKey } from "./legacy";
 
 export type CatalogEntry = {
   trackingType: GymTrackingType;
@@ -13,11 +14,23 @@ export type CatalogEntry = {
   images: string[]; // served paths, 0 or 2
 };
 
-const entries = catalog as Record<string, CatalogEntry>;
+/** A catalog entry plus its name as spelled in the mapping. */
+export type NamedCatalogEntry = CatalogEntry & { name: string };
 
-/** Library details for a full Strong name, or null when it isn't in the catalog. */
-export function catalogEntry(name: string): CatalogEntry | null {
-  return Object.hasOwn(entries, name) ? entries[name] : null;
+// Keyed by nameKey, so lookups ignore case and spacing.
+const byKey = new Map<string, NamedCatalogEntry>(
+  Object.entries(catalog as Record<string, CatalogEntry>).map(
+    ([name, entry]) => [nameKey(name), { ...entry, name }],
+  ),
+);
+
+/**
+ * Library details for a full Strong name, or null when it isn't in the catalog.
+ * Ignores case and spacing; `name` in the result is the catalog's spelling.
+ */
+export function catalogEntry(name: string): NamedCatalogEntry | null {
+  return byKey.get(nameKey(name)) ?? null;
 }
 
-export const CATALOG_NAMES = Object.keys(entries);
+/** Every catalog name, as spelled in the mapping. */
+export const CATALOG_NAMES = [...byKey.values()].map((e) => e.name);

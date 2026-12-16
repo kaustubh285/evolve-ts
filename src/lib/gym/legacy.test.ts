@@ -33,6 +33,10 @@ describe("exerciseName", () => {
     );
     assert.equal(exerciseName("Chest Fly", null), "Chest Fly");
     assert.equal(exerciseName(" Chest Fly ", "  "), "Chest Fly");
+    assert.equal(
+      exerciseName("  Hammer   Curl", " Dumbbell "),
+      "Hammer Curl (Dumbbell)",
+    );
   });
 
   it("round-trips every name through the Strong parser", () => {
@@ -118,6 +122,15 @@ describe("groupSetsIntoItems", () => {
     assert.equal(items[1].sets[1].weightKg, 12);
   });
 
+  it("treats a different case as the same exercise", () => {
+    const items = groupSetsIntoItems([
+      set({ weightKg: 10, reps: 12 }),
+      set({ exercise: "hammer curl", equipment: "dumbbell", weightKg: 10 }),
+    ]);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].sets.length, 2);
+  });
+
   it("takes the sets toWorkoutInput produces from a Strong export", () => {
     const text = `Morning
 Monday, 27 July 2026 at 07:33
@@ -161,6 +174,14 @@ describe("exercise catalog", () => {
         assert.ok(existsSync(`public${img}`), `missing image ${img}`);
       }
     }
+  });
+
+  it("ignores case and spacing, and returns the catalog's spelling", () => {
+    assert.equal(
+      catalogEntry("hammer  curl (DUMBBELL)")?.name,
+      "Hammer Curl (Dumbbell)",
+    );
+    assert.equal(catalogEntry(" chest fly ")?.externalId, "Butterfly");
   });
 
   it("returns null for unknown names (no prototype keys)", () => {

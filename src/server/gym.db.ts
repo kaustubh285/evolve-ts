@@ -11,7 +11,7 @@
 // row for each user, logged or not, so the coach and the logger can pick it by id.
 // ensureCatalogExercises adds any that are missing (patch 0002, and each library load).
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "#/db";
 import {
   gymExercise,
@@ -22,23 +22,36 @@ import {
 } from "#/db/schema";
 import { CATALOG_NAMES, catalogEntry } from "#/lib/gym/catalog";
 import {
+  cleanName,
   exerciseName,
   groupSetsIntoItems,
   inferTrackingType,
   type LegacySet,
   legacyCardioSet,
+  nameKey,
 } from "#/lib/gym/legacy";
 
 type WorkoutRow = typeof workout.$inferSelect;
 type ExerciseRow = typeof gymExercise.$inferSelect;
 
 /**
- * Exercise names in one fixed order. Every path that creates or fills in exercises
- * (a workout save, a library load) touches them in this order, so two transactions
- * running at once queue up behind each other instead of deadlocking.
+ * Exercise names in one fixed order (by nameKey, like the unique index). Every path that
+ * creates or fills in exercises (a workout save, a library load) touches them in this
+ * order, so two transactions running at once queue up instead of deadlocking.
  */
 const byName = (names: Iterable<string>) =>
-  [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  [...names].sort((a, b) => {
+    const [x, y] = [nameKey(a), nameKey(b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+
+/** Same user, same name ignoring case (matches the lower(name) unique index). */
+const sameName = (userId: string, name: string) =>
+  and(
+    eq(gymExercise.userId, userId),
+    sql`lower(${gymExercise.name}) = lower(${name})`,
+    isNull(gymExercise.deletedAt),
+  );
 
 /**
  * The user's exercise with this full name, creating it if it's new. A new exercise gets
@@ -47,6 +60,8 @@ const byName = (names: Iterable<string>) =>
  * filled in later).
  * An existing exercise with no details yet gets them once its name is in the catalog, so
  * adding a name to exercise-mapping.ts takes effect the next time it's saved.
+ * Case and spacing don't matter: "hammer curl (dumbbell)" is Hammer Curl (Dumbbell),
+ * and a catalog name is stored in the catalog's spelling.
  */
 export async function findOrCreateExercise(
   tx: Tx,
@@ -55,37 +70,32 @@ export async function findOrCreateExercise(
   sets: LegacySet[],
 ): Promise<ExerciseRow> {
   const entry = catalogEntry(name);
-  // ON CONFLICT DO NOTHING on the (user, name) partial unique index: atomic, so two
-  // saves at once can't create the same exercise twice.
+  const spelled = entry?.name ?? cleanName(name);
+  // ON CONFLICT DO NOTHING hits the (user, lower(name)) unique index: atomic, so two
+  // saves at once can't create the same exercise twice. No target: Drizzle can't name
+  // an expression index, and the only other unique key is the random id.
   const [created] = await tx
     .insert(gymExercise)
     .values({
       userId,
-      name,
+      name: spelled,
       trackingType: entry?.trackingType ?? inferTrackingType(sets),
       source: entry?.source ?? null,
       externalId: entry?.externalId ?? null,
       instructions: entry?.instructions ?? [],
       images: entry?.images ?? [],
     })
-    .onConflictDoNothing({
-      target: [gymExercise.userId, gymExercise.name],
-      // Must match the index's WHERE, or Postgres can't use it.
-      where: sql`${gymExercise.deletedAt} is null`,
-    })
+    .onConflictDoNothing()
     .returning();
   if (created) return created;
 
-  const where = and(
-    eq(gymExercise.userId, userId),
-    eq(gymExercise.name, name),
-    isNull(gymExercise.deletedAt),
-  );
+  const where = sameName(userId, spelled);
   if (entry) {
     // Only fills empty details: never overwrites a source that's already set.
     const [enriched] = await tx
       .update(gymExercise)
       .set({
+        name: entry.name, // the catalog's spelling, e.g. after "hammer curl" was typed
         trackingType: entry.trackingType, // hand-set beats a guess from old sets
         source: entry.source,
         externalId: entry.externalId,
@@ -97,6 +107,9 @@ export async function findOrCreateExercise(
     if (enriched) return enriched;
   }
   const [existing] = await tx.select().from(gymExercise).where(where);
+  // Only if the insert hit some other unique key (there's none today besides the id).
+  if (!existing)
+    throw new Error(`Couldn't create or find exercise "${spelled}"`);
   return existing;
 }
 
@@ -114,26 +127,25 @@ export async function ensureCatalogExercises(tx: Tx, userId: string) {
         const entry = catalogEntry(name) as NonNullable<
           ReturnType<typeof catalogEntry>
         >;
-        return { userId, name, ...entry };
+        return { userId, ...entry };
       }),
     )
-    .onConflictDoNothing({
-      target: [gymExercise.userId, gymExercise.name],
-      where: sql`${gymExercise.deletedAt} is null`,
-    });
+    .onConflictDoNothing(); // the lower(name) index: see findOrCreateExercise
 
+  // Rows with no details whose name is in the catalog. Matched in JS with catalogEntry,
+  // so the rule is exactly nameKey's (case and spacing), not Postgres's lower().
   const bare = await tx
     .select({ name: gymExercise.name })
     .from(gymExercise)
     .where(
       and(
         eq(gymExercise.userId, userId),
-        inArray(gymExercise.name, CATALOG_NAMES),
         isNull(gymExercise.source),
         isNull(gymExercise.deletedAt),
       ),
     );
-  for (const name of byName(bare.map((b) => b.name))) {
+  const inCatalog = bare.map((b) => b.name).filter((n) => catalogEntry(n));
+  for (const name of byName(inCatalog)) {
     await findOrCreateExercise(tx, userId, name, []); // fills in the details
   }
 }
@@ -188,17 +200,24 @@ export async function mirrorWorkout(
   const cardio = legacyCardioSet(row);
   if (cardio) {
     const name = exerciseName(cardio.exercise, cardio.equipment);
-    if (!items.some((i) => i.name === name))
+    if (!items.some((i) => nameKey(i.name) === nameKey(name)))
       items.push({ name, sets: [cardio] });
   }
   if (items.length === 0) return { sessionId: session.id, items: 0, sets: 0 };
 
-  // One exercise per distinct name, its tracking type judged from all its sets here.
+  // One exercise per distinct name (by nameKey, so "Chest Fly" and "chest fly" are one),
+  // its tracking type judged from all its sets here. First spelling seen wins.
+  const names = new Map<string, string>();
+  for (const i of items)
+    if (!names.has(nameKey(i.name))) names.set(nameKey(i.name), i.name);
   const exerciseIds = new Map<string, string>();
-  for (const name of byName(new Set(items.map((i) => i.name)))) {
-    const allSets = items.filter((i) => i.name === name).flatMap((i) => i.sets);
+  for (const name of byName(names.values())) {
+    const key = nameKey(name);
+    const allSets = items
+      .filter((i) => nameKey(i.name) === key)
+      .flatMap((i) => i.sets);
     const ex = await findOrCreateExercise(tx, row.userId, name, allSets);
-    exerciseIds.set(name, ex.id);
+    exerciseIds.set(key, ex.id);
   }
 
   // Ids made here (not by the DB) so sets can point at their item without relying on
@@ -206,7 +225,7 @@ export async function mirrorWorkout(
   const itemRows = items.map((item, position) => ({
     id: crypto.randomUUID(),
     sessionId: session.id,
-    exerciseId: exerciseIds.get(item.name) as string,
+    exerciseId: exerciseIds.get(nameKey(item.name)) as string,
     position,
     status: "done" as const,
   }));
