@@ -57,3 +57,11 @@ Status (16 Dec 2026): done before Phase 0 started, in Orbit PR #16 (merged 15 De
 - **Forgot password:** as planned. Same response whether or not the email exists, `revokeSessionsOnPasswordReset` is on, and reset emails are capped at one per user every 2 minutes (in memory, since the API is one instance).
 - **First user and invites:** `bun run create-user` (O2, PR #20). With no password, the person sets one with "Forgot password", which also covers invites for now. Reset links still expire after 1 hour, and there's no separate invite token.
 - **Left for later:** iOS (Capacitor) sign-in gets a 403 until `capacitor://localhost` is a trusted origin (native app is a non-goal for now).
+
+## Chore: Evolve CI + Postgres 19 (evolve)
+
+Status (16 Dec 2026): done on branch `chore/ci-postgres-19`, PR #17.
+
+- CI added (`.github/workflows/checks.yml`, same pinned actions as Orbit's). Job "Lint, typecheck, tests": `bun run check`, `tsc --noEmit`, `bun test`. Job "Migrations on Postgres 19": applies every migration to an empty `postgres:19` with `scripts/migrate.ts`, the same way the container does on start. Not yet required by branch protection on `main`.
+- Fixes the `biome check` failure noted in Phase 0. Drizzle's generated `src/db/migrations/meta` is now ignored by Biome (Drizzle rewrites it on every `db:generate`); 7 source files reformatted, whitespace and import order only.
+- Local docker-compose moved from `postgres:15` to `postgres:19`, matching production. Postgres 18+ images keep data in `/var/lib/postgresql/<major>/`, so the volume is mounted at `/var/lib/postgresql` (mounting `.../data` makes the container refuse to start). New volume `postgres19_data`; Postgres 19 can't read 15's data files, so local data starts empty. After pulling: `docker compose down`, `docker volume rm evolve-ts_postgres_data`, `docker compose up -d`, then `bun run db:migrate`. Done on this laptop (16 Dec 2026).

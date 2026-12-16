@@ -2,7 +2,7 @@ version: "3.8"
 
 services:
     postgres:
-        image: postgres:15
+        image: postgres:19 # same major version as production
         container_name: evolve-postgres
         environment:
             POSTGRES_DB: evolvev1
@@ -11,8 +11,9 @@ services:
         ports:
             - "5432:5432"
         volumes:
-            - postgres_data:/var/lib/postgresql/data
+            # Postgres 18+ images keep data under /var/lib/postgresql/<major>/, so mount the parent
+            - postgres19_data:/var/lib/postgresql
         restart: unless-stopped
 
 volumes:
-    postgres_data:
+    postgres19_data:
