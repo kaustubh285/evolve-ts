@@ -1,8 +1,10 @@
 import { createFileRoute, linkOptions, notFound } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { CheckInForm } from "#/components/check-in/check-in-form";
+import { DaySkipControl } from "#/components/check-in/day-skip-control";
 import { PageWrapper } from "#/components/page-wrapper";
-import { formatIso } from "#/lib/dates";
+import { formatIso, todayIso } from "#/lib/dates";
+import { dayStatus } from "#/lib/day-status";
 import { useRecentCheckInDates } from "#/lib/nav-helpers";
 import { isoDate } from "#/lib/zod-schemas/common";
 import { getCheckIn } from "#/server/check-in.functions";
@@ -50,12 +52,27 @@ function RouteComponent() {
 
 	return (
 		<PageWrapper
-			title={`Check-in`}
+			title="D-Sol"
 			breadcrumbs={[
 				{ label: "Home", link: linkOptions({ to: "/" }) },
-				{ label: "Check-in", link: linkOptions({ to: "/check-in" }) },
+				{ label: "D-Sol", link: linkOptions({ to: "/check-in" }) },
 				{ label: formatIso(date) },
 			]}
+			actions={
+				// Only past days can be skipped; today and future days never show it.
+				date < todayIso(timeZone) && (
+					<DaySkipControl
+						date={date}
+						status={dayStatus({
+							checkIn,
+							workouts,
+							healthEvents,
+							meals,
+							medications,
+						})}
+					/>
+				)
+			}
 		>
 			{/* key: a new date → fresh form, otherwise it keeps the previous day's values */}
 			<CheckInForm

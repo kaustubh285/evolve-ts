@@ -34,8 +34,6 @@ export type WeekStats = {
   avgSteps: number | null;
   /** Breakfast / lunch / dinner slots with protein, summed over the days (3 a day). */
   proteinMeals: number;
-  /** Days with a check-in at all. */
-  daysCheckedIn: number;
 };
 
 const average = (xs: number[]) =>
@@ -56,7 +54,6 @@ export function weekStats(
     avgSleepMin: average(sleep),
     avgSteps: average(steps),
     proteinMeals,
-    daysCheckedIn: rows.length,
   };
 }
 

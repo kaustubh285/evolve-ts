@@ -1,7 +1,6 @@
 import {
   ActionIcon,
-  Alert,
-  Card,
+  Button,
   Group,
   Modal,
   SimpleGrid,
@@ -12,14 +11,14 @@ import {
 import { Calendar } from "@mantine/dates";
 import { useDisclosure } from "@mantine/hooks";
 import { createFileRoute, linkOptions } from "@tanstack/react-router";
-import { Calendar1Icon, CalendarX2 } from "lucide-react";
-import { CheckInCompact } from "#/components/check-in/check-in-compact";
-import { LinkButton } from "#/components/links";
+import { Calendar1Icon, CalendarOff } from "lucide-react";
+import { DayCard } from "#/components/check-in/day-card";
+import { SkipDaysForm } from "#/components/check-in/skip-days-form";
 import { PageWrapper } from "#/components/page-wrapper";
 import { RangeMiniCalendar } from "#/components/range-mini-calendar";
-import { RANGE_DAYS, rangeSearch, resolveRange } from "#/lib/date-range";
-import { addDays, formatIso, todayIso } from "#/lib/dates";
-import { getCheckInRange } from "#/server/check-in.functions";
+import { rangeSearch, resolveRange } from "#/lib/date-range";
+import { todayIso } from "#/lib/dates";
+import { getDays } from "#/server/check-in.functions";
 
 export const Route = createFileRoute("/_authed/check-in/")({
   component: RouteComponent,
@@ -33,48 +32,58 @@ export const Route = createFileRoute("/_authed/check-in/")({
     // Today's box doesn't depend on the range. Usually today IS in the range, so one call;
     // only when you've paged elsewhere do we fetch today on its own (in parallel).
     const [range, todayOnly] = await Promise.all([
-      getCheckInRange({ data: { from, to } }),
-      includesToday
-        ? null
-        : getCheckInRange({ data: { from: today, to: today } }),
+      getDays({ data: { from, to } }),
+      includesToday ? null : getDays({ data: { from: today, to: today } }),
     ]);
-    const todayCheckIn =
-      (todayOnly ?? range).checkIns.find((c) => c.date === today) ?? null;
+    const todayDay = (todayOnly ?? range).days.find((d) => d.date === today);
+    if (!todayDay) throw new Error("today missing from getDays"); // always returned
 
     return {
       today,
       from,
       timeZone: context.timeZone,
-      todayCheckIn,
-      // Today has its own box above, so leave it out of the list.
-      recent: range.checkIns.filter((c) => c.date !== today),
+      todayDay,
+      // Every past day in the range, newest first. Today has its own box above, and
+      // future days have nothing to show yet.
+      recent: range.days.filter((d) => d.date < today),
     };
   },
 });
 
 function RouteComponent() {
-  const { today, from, timeZone, todayCheckIn, recent } = Route.useLoaderData();
+  const { today, from, timeZone, todayDay, recent } = Route.useLoaderData();
   const navigate = Route.useNavigate();
-  // Days in the visible range that have a check-in (today lives outside `recent`).
-  const checkedIn = new Set(recent.map((c) => c.date));
-  if (todayCheckIn) checkedIn.add(todayCheckIn.date);
-  // Past days in the visible week with no check-in, newest first (like the list).
-  // Today isn't "missing" yet — it has its own box above.
-  const missing = Array.from({ length: RANGE_DAYS }, (_, i) =>
-    addDays(from, RANGE_DAYS - 1 - i),
-  ).filter((d) => d < today && !checkedIn.has(d));
+  // Dots on the mini-calendar: days with something logged (today lives outside `recent`).
+  const filled = new Set(
+    [todayDay, ...recent]
+      .filter((d) => d.status === "filled")
+      .map((d) => d.date),
+  );
   const [calOpened, { open: calOpen, close: calClose }] = useDisclosure(false);
+  const [skipOpened, { open: skipOpen, close: skipClose }] =
+    useDisclosure(false);
   return (
     <PageWrapper
-      title={`Check-in`}
+      title="D-Sol"
       breadcrumbs={[
         { label: "Home", link: linkOptions({ to: "/" }) },
-        { label: "Check-in" },
+        { label: "D-Sol" },
       ]}
       actions={
-        <ActionIcon onClick={calOpen}>
-          <Calendar1Icon />
-        </ActionIcon>
+        <Group gap="xs" wrap="nowrap">
+          <Button
+            variant="subtle"
+            color="gray"
+            size="xs"
+            leftSection={<CalendarOff size={14} />}
+            onClick={skipOpen}
+          >
+            Skip days
+          </Button>
+          <ActionIcon onClick={calOpen}>
+            <Calendar1Icon />
+          </ActionIcon>
+        </Group>
       }
     >
       <Modal opened={calOpened} onClose={calClose} withCloseButton={false}>
@@ -85,40 +94,12 @@ function RouteComponent() {
           withNativeLevelSelect
         />
       </Modal>
+      <Modal opened={skipOpened} onClose={skipClose} title="Skip days">
+        {/* Rendered only while open, so each opening starts with nothing picked. */}
+        {skipOpened && <SkipDaysForm today={today} onDone={skipClose} />}
+      </Modal>
       <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="md">
-        {todayCheckIn ? (
-          <CheckInCompact
-            checkIn={todayCheckIn}
-            timeZone={timeZone}
-            tag="Today"
-          />
-        ) : (
-          // Same footprint as a card, dashed so it reads as "not filled yet".
-          <Card
-            withBorder
-            radius="md"
-            padding="md"
-            style={{ borderStyle: "dashed" }}
-          >
-            <Stack gap="xs" h="100%" justify="space-between">
-              <div>
-                <Text fw={600}>{formatIso(today)}</Text>
-                <Text size="sm" c="dimmed">
-                  Not checked in yet today
-                </Text>
-              </div>
-              <Group>
-                <LinkButton
-                  to="/check-in/$date"
-                  params={{ date: today }}
-                  size="xs"
-                >
-                  Check in
-                </LinkButton>
-              </Group>
-            </Stack>
-          </Card>
-        )}
+        <DayCard day={todayDay} timeZone={timeZone} isToday />
       </SimpleGrid>
 
       <Stack gap="sm">
@@ -129,8 +110,8 @@ function RouteComponent() {
           </Title>
           <RangeMiniCalendar
             from={from}
-            marked={checkedIn}
-            markLabel="checked in"
+            marked={filled}
+            markLabel="logged"
             // Controlled by the URL: arrows → new ?from → loader fetches that range.
             onChange={(date) =>
               navigate({
@@ -141,44 +122,15 @@ function RouteComponent() {
             }
           />
         </Group>
-        {missing.length > 0 && (
-          <Alert
-            color="orange"
-            variant="light"
-            radius="md"
-            icon={<CalendarX2 size={20} />}
-            title={`${missing.length} ${missing.length === 1 ? "day" : "days"} without a check-in`}
-          >
-            <Group gap="xs" mt={4}>
-              {missing.map((date) => (
-                <LinkButton
-                  key={date}
-                  to="/check-in/$date"
-                  params={{ date }}
-                  size="xs"
-                  variant="outline"
-                  color="orange"
-                >
-                  {formatIso(date)}
-                </LinkButton>
-              ))}
-            </Group>
-          </Alert>
-        )}
         {recent.length > 0 ? (
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing="md">
-            {recent.map((checkIn) => (
-              <CheckInCompact
-                key={checkIn.id}
-                checkIn={checkIn}
-                timeZone={timeZone}
-              />
+            {recent.map((day) => (
+              <DayCard key={day.date} day={day} timeZone={timeZone} />
             ))}
           </SimpleGrid>
         ) : (
           <Text size="sm" c="dimmed">
-            No check-ins between {formatIso(from)} and{" "}
-            {formatIso(addDays(from, RANGE_DAYS - 1))}.
+            Nothing to show for these days yet.
           </Text>
         )}
       </Stack>

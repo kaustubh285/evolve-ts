@@ -8,9 +8,10 @@
 // So a check-in and these entries "belong together" when user + date match,
 // and any of them can exist without the others.
 
-import { sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "#/db";
 import { checkIn } from "#/db/schema";
+import { datesBetween, dayStatus } from "#/lib/day-status";
 import { legacyMeal, legacyPending, withLegacyMedication } from "./legacy.db";
 
 type CheckInRow = typeof checkIn.$inferSelect;
@@ -36,6 +37,14 @@ export async function ensureCheckIn(
 
 /** Pick dates by a range or an explicit list. */
 type DateFilter = { from: string; to: string } | { dates: string[] };
+
+/** Rows grouped by their `date`. */
+function byDate<T extends { date: string }>(rows: T[]) {
+  const map = new Map<string, T[]>();
+  for (const row of rows)
+    map.set(row.date, [...(map.get(row.date) ?? []), row]);
+  return map;
+}
 
 /** Workouts (with sets), health events, meals and medications on the given dates, for one user. */
 async function entriesOn(userId: string, filter: DateFilter) {
@@ -111,12 +120,6 @@ export async function withDayEntries(
   const [{ workouts, healthEvents, meals, medications }, pending] =
     await Promise.all([entriesOn(userId, filter), legacyPending()]);
 
-  const byDate = <T extends { date: string }>(rows: T[]) => {
-    const map = new Map<string, T[]>();
-    for (const row of rows)
-      map.set(row.date, [...(map.get(row.date) ?? []), row]);
-    return map;
-  };
   const workoutsByDate = byDate(workouts);
   const healthByDate = byDate(withLegacyMedication(pending, healthEvents));
   const mealsByDate = byDate(meals);
@@ -131,3 +134,51 @@ export async function withDayEntries(
     medications: medicationsByDate.get(c.date) ?? [],
   }));
 }
+
+/**
+ * One entry per calendar day from `from` to `to` (newest first), whether or not the day
+ * has a check-in row: the row (or null), that day's other entries, and its D-Sol status.
+ * Days with nothing logged are still listed, so the UI can show them neutrally.
+ */
+export async function daysInRange(userId: string, from: string, to: string) {
+  const [checkIns, { workouts, healthEvents, meals, medications }, pending] =
+    await Promise.all([
+      db
+        .select()
+        .from(checkIn)
+        .where(
+          and(
+            eq(checkIn.userId, userId),
+            gte(checkIn.date, from),
+            lte(checkIn.date, to),
+            isNull(checkIn.deletedAt),
+          ),
+        ),
+      entriesOn(userId, { from, to }),
+      legacyPending(),
+    ]);
+
+  const checkInByDate = new Map(checkIns.map((c) => [c.date, c]));
+  const workoutsByDate = byDate(workouts);
+  const healthByDate = byDate(withLegacyMedication(pending, healthEvents));
+  const mealsByDate = byDate(meals);
+  const medicationsByDate = byDate(medications);
+
+  return datesBetween(from, to)
+    .reverse()
+    .map((date) => {
+      const row = checkInByDate.get(date) ?? null;
+      const day = {
+        date,
+        checkIn: row,
+        legacyMeal: row ? legacyMeal(pending, row) : null,
+        workouts: workoutsByDate.get(date) ?? [],
+        healthEvents: healthByDate.get(date) ?? [],
+        meals: mealsByDate.get(date) ?? [],
+        medications: medicationsByDate.get(date) ?? [],
+      };
+      return { ...day, status: dayStatus(day) };
+    });
+}
+
+export type Day = Awaited<ReturnType<typeof daysInRange>>[number];
