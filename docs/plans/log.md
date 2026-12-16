@@ -65,3 +65,14 @@ Status (16 Dec 2026): done on branch `chore/ci-postgres-19`, PR #17.
 - CI added (`.github/workflows/checks.yml`, same pinned actions as Orbit's). Job "Lint, typecheck, tests": `bun run check`, `tsc --noEmit`, `bun test`. Job "Migrations on Postgres 19": applies every migration to an empty `postgres:19` with `scripts/migrate.ts`, the same way the container does on start. Not yet required by branch protection on `main`.
 - Fixes the `biome check` failure noted in Phase 0. Drizzle's generated `src/db/migrations/meta` is now ignored by Biome (Drizzle rewrites it on every `db:generate`); 7 source files reformatted, whitespace and import order only.
 - Local docker-compose moved from `postgres:15` to `postgres:19`, matching production. Postgres 18+ images keep data in `/var/lib/postgresql/<major>/`, so the volume is mounted at `/var/lib/postgresql` (mounting `.../data` makes the container refuse to start). New volume `postgres19_data`; Postgres 19 can't read 15's data files, so local data starts empty. After pulling: `docker compose down`, `docker volume rm evolve-ts_postgres_data`, `docker compose up -d`, then `bun run db:migrate`. Done on this laptop (16 Dec 2026).
+
+## Chore: Orbit CI (orbit)
+
+Status (16 Dec 2026): done on branch `chore/orbit-ci`, orbit PR #21. All checks pass.
+
+- Fixes the orbit-api typecheck and "AI evals" failures noted in Phase 0.
+- New "Typecheck" CI job for orbit-api, client and orbit-frontend. The root `bun run typecheck` script was broken (`bun --cwd X run` only printed usage) and now runs all three.
+- "AI evals" skips with a notice when the `ANTHROPIC_API_KEY` secret isn't set. Adding the secret turns the evals back on with no workflow change.
+- Adding `@types/node` revealed 32 more errors. 25 came from orbit-api's `NodeNext` module setting (it needs `.js` on relative imports); orbit-api now inherits `Bundler` from the base tsconfig. The other 7 were fixed in code, including two real bugs: Reddit saves with a post date failed to store (the scraper returned a string where Drizzle needs a `Date`), and `PATCH /saves/{id}` with `tags: null` failed on the `NOT NULL` column (null now clears the tags).
+- Branch protection isn't available on Orbit (private repo on the free plan), so failing checks don't block merges. The workflow comment that said they were required was wrong and is corrected.
+
