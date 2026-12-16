@@ -76,3 +76,11 @@ Status (16 Dec 2026): done on branch `chore/orbit-ci`, orbit PR #21. All checks 
 - Adding `@types/node` revealed 32 more errors. 25 came from orbit-api's `NodeNext` module setting (it needs `.js` on relative imports); orbit-api now inherits `Bundler` from the base tsconfig. The other 7 were fixed in code, including two real bugs: Reddit saves with a post date failed to store (the scraper returned a string where Drizzle needs a `Date`), and `PATCH /saves/{id}` with `tags: null` failed on the `NOT NULL` column (null now clears the tags).
 - Branch protection isn't available on Orbit (private repo on the free plan), so failing checks don't block merges. The workflow comment that said they were required was wrong and is corrected.
 
+## O2b: note quests become note saves (orbit)
+
+Status (16 Dec 2026): done. Script in orbit PR #22 (merged), plus a fix committed straight to orbit `main` (`36d8817`) so it runs with only `DATABASE_URL`. It first failed in production because it loaded `src/env.ts`, which needs every app env var. Run in production on 16 Dec 2026: dry run, then `--commit`.
+
+- `bun run migrate:note-quests` (orbit-api). Each non-deleted note quest becomes a `note` save with the same id, title, owner, `createdAt` and `updatedAt`. `body` becomes `content` (HTML kept; plain text would become escaped paragraphs). Notes never go to AI. List links are copied. The note quests are soft-deleted, not removed. One transaction; dry run by default (rolled back); rerunning finds nothing.
+- Production result: 19 note quests, 19 note saves created, 2 list links copied, 19 quests soft-deleted, 0 missing. 18 had HTML bodies, 1 was empty (now a title-only note), none were plain text, none archived.
+- M2's check now looks for non-deleted `note` rows, since the moved ones stay as soft-deleted rows until `quests` is dropped.
+

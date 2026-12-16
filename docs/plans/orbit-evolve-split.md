@@ -36,7 +36,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
 | M1. Switchover + parallel run                        | evolve + orbit       | not started         |
-| O2b. Migrate the 19 note quests into note saves      | orbit                | not started         |
+| O2b. Migrate the 19 note quests into note saves      | orbit                | done, merged PR #22 |
 | M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
 | O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
 | O4. Orbit read-only MCP                              | orbit                | not started         |
@@ -54,7 +54,7 @@ Next steps, in order:
 
 1. ~~Evolve CI + Postgres 19 (chore, evolve)~~ done, PR #17. Notes in the [log](log.md#chore-evolve-ci--postgres-19-evolve).
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
-3. O2b
+3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. T2
 5. O4
 
@@ -169,7 +169,7 @@ Notes stop being a separate feature and become a type of save, so links and text
 
 Status: done. Notes in the [log](log.md#o2-orbit-notes-become-saves-orbit-independent).
 
-**Follow-up, O2b (orbit, before M2):** migrate the 19 note quests (left in `quests` by O2) into note saves. O2 isn't done until O2b is done.
+**Follow-up, O2b (orbit, before M2):** migrate the 19 note quests (left in `quests` by O2) into note saves. O2 isn't done until O2b is done. Status: done, so O2 is done too. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 
 ### T1: D-Terra library + data model (evolve)
 
@@ -307,7 +307,7 @@ Rules:
 - Delete quest, countdown and remembral code and UI. Remove Orbit's reminder endpoint.
 - Before dropping the tables: copy the Phase 0 dumps off the other machine. They are the only other copy of the old quests.
 - Drop the tables in a separate, later migration, after a fresh backup.
-- Before dropping `quests`, stop if any rows of type `note` remain (O2b should have moved them all).
+- Before dropping `quests`, stop if any non-deleted rows of type `note` remain. O2b soft-deleted the ones it moved, and each moved note is a save with the same id.
 
 **Done when:** Orbit's schema and UI contain only saves (links and notes), lists of saves, and their supporting tables.
 
