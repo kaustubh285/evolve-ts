@@ -16,6 +16,10 @@ import pg from "pg";
 const MIN = 8;
 const MAX = 128;
 
+// Keys typed past Enter (a paste with a newline, say), kept for the next hidden question.
+// Declared up here: the top-level code below calls askHidden before the end of the file.
+let typedAhead = "";
+
 const args = process.argv.slice(2);
 const commit = args.includes("--commit");
 const email = args
@@ -89,8 +93,6 @@ try {
 }
 
 // Typed without echo in a terminal; read as a plain line when piped.
-// Keys typed past Enter (a paste with a newline, say) are kept for the next question.
-let typedAhead = "";
 async function askHidden(question: string): Promise<string> {
   if (!process.stdin.isTTY) return prompt(question)?.trim() ?? "";
   process.stdout.write(`${question} `);
