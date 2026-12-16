@@ -38,7 +38,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | M1. Data migration + parallel run                    | evolve + orbit       | not started         |
 | O2b. Migrate the 19 note quests into note saves      | orbit                | not started         |
 | M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
-| O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #18 |
+| O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
 | O4. Orbit read-only MCP                              | orbit                | not started         |
 | L2. D-Luna voice quest creation (low priority)       | evolve               | not started         |
 
@@ -49,6 +49,14 @@ Ordering:
 - Orbit's track (O1, O2, O2b, M2, O3, O4) runs alongside Evolve's. M2 waits for M1 and O2b. O4 waits for O3 (it needs better-auth for MCP sign-in).
 - R1 needs T3's MCP server. It can happen any time after T3.
 - L2 is low priority and can wait until everything else is done.
+
+Next steps, in order:
+
+1. Evolve CI + Postgres 19 (chore, evolve)
+2. Orbit CI (chore, orbit)
+3. O2b
+4. T2
+5. O4
 
 ## Why
 
@@ -211,7 +219,7 @@ Claude (in my health-plan project) is the coach for V1. Evolve exposes a remote 
 Making Evolve public (first part of this phase):
 
 - Remove the Tailscale-only gate. Serve Evolve and its MCP endpoint over HTTPS on the standard port (Claude can't use a URL with a non-standard port).
-- Sign-ups closed, same pattern as Orbit (O3): `SIGNUPS_ENABLED=false` by default, blocked in a user-create database hook.
+- Sign-ups closed: `SIGNUPS_ENABLED=false` by default, blocked in a user-create database hook. (Orbit doesn't do this yet: it uses better-auth's `disableSignUp`. See O3 in the log.)
 - Turn on better-auth's rate limiting for sign-in and other auth routes.
 - Check that no API route works without a session.
 
@@ -324,6 +332,8 @@ Email (Resend, free tier, HTTP API, own subdomain for Orbit). All sending goes t
 
 **Done when:** the Clerk account could be deleted without anything breaking.
 
+Status: done before Phase 0, merged PR #16 (15 Dec 2026), follow-ups in PR #17. Not built: the blocked sign-up alert. Notes in the [log](log.md#o3-orbit-auth-clerk-to-better-auth-orbit).
+
 ### O4: Orbit read-only MCP (orbit, after O3)
 
 A read-only MCP server, added to Claude as a second custom connector. Auth via better-auth's MCP plugin, same as Evolve.
@@ -362,7 +372,8 @@ None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push
 
 ## How to run this with Claude Code
 
-- This file lives in the Evolve repo at `docs/plans/orbit-evolve-split.md`. Orbit's `CLAUDE.md` imports it with a relative path (`@../evolve/docs/plans/orbit-evolve-split.md`).
-- Evolve's `CLAUDE.md` imports it with `@docs/plans/orbit-evolve-split.md`, plus: "Work one phase at a time. Don't start the next phase unless asked. Update the tracker at the end of each phase. UI names (D-Sol, D-Terra, D-Luna, Nova) are UI copy only; code and DB keep functional names."
-- One phase per session. Start in plan mode and approve the plan before any edits.
-- M1 needs both repos: start in `evolve` with `--add-dir ../orbit`.
+- Run one Claude Code session in the parent folder that holds both repos (`evolve-ts` and `orbit`).
+- Only the parent folder's `CLAUDE.md` imports this plan. Neither repo's `CLAUDE.md` imports it.
+- Run `/clear` between phases.
+- Run git, gh and tests from inside the repo being changed.
+- Tracker updates (and `docs/plans/log.md`) go in the Evolve repo, including for Orbit phases.

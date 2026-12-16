@@ -21,9 +21,13 @@ Update: PR #14 has since been merged.
 
 Status (16 Dec 2026): done on branch `chore/o1-db-portability`, draft PR #19, not merged. Compose uses `pgvector/pgvector:pg15`, not pg17, to match Orbit's Neon (Postgres 15); existing local volumes keep working. Host port is `ORBIT_DB_PORT` (default 5432) so Orbit's and Evolve's local DBs can run at once. Migration 0021 enables `vector`. No driver change was needed (already `node-postgres`). Checked locally: `db:up`, migrate, and the API runs; all 22 migrations and the API tests pass on a fresh pgvector container.
 
+Update: PR #19 has since been merged.
+
 ## O2: Orbit notes become saves (orbit, independent)
 
 Status (16 Dec 2026): done on branch `feat/o2-notes-as-saves`, draft PR #20, not merged. Saves have a `type` (`link` / `note`) and `content` (Tiptap HTML), migration 0022. Changed from the plan: notes get no AI at all (no enrichment, no auto-list, skipped by backfill); the 19 existing note quests were not migrated (left in `quests`, no longer shown); Spotlight keeps AI parsing, and note cards become note saves (plain text doesn't default to a note while quests still live in Orbit). AI search was removed from the app in the same PR (AI is for enrichment only); search is plain keyword matching on the Saves page. Also in PR #20: `bun run create-user` (like Django's `createsuperuser`): asks for email and name, and in local dev a hidden password, so a local account needs no reset email; passwords are refused in production. This covers O3's "first user" `create-user` option.
+
+Update: PR #20 has since been merged.
 
 ## T1: D-Terra library + data model (evolve)
 
@@ -39,3 +43,17 @@ Status (16 Dec 2026): done on branch `d-terra-library`, PR #15, not merged. The 
 - Left for later: an exercise not in the catalog keeps the tracking type guessed the first time it's logged (T5 fills in details for new exercises). Optional hardening of `gym-build-catalog.ts`: pin free-exercise-db to a commit (it reads `main` today) and reject files that aren't JPEGs. The images were checked by hand (16 Dec 2026).
 
 Update: PR #15 has since been merged.
+
+## O3: Orbit auth, Clerk to better-auth (orbit)
+
+Status (16 Dec 2026): done before Phase 0 started, in Orbit PR #16 (merged 15 Dec 2026), with review follow-ups in PR #17. No Clerk package, env var or code is left; the nullable `users.clerk_uuid` column is the only trace. So the Clerk account can be deleted.
+
+- **User ids: kept, but not the Clerk ids.** Orbit already had its own `users.id` (UUID), with the Clerk id in `users.clerk_uuid`. Migration `0020_better_auth` copies each `users` row into `auth_users` with the same `id`, so no foreign key changed and the preset-id question never came up. `users` stays next to `auth_users` for now: a user-create hook gives each new auth user a matching `users` row, and better-auth's `/update-user` is disabled because names are still read from `users`. Phasing out `users` is still to do.
+- **Sessions:** bearer tokens, not cookies (the frontend and API are on different origins). Sliding expiry, 30 days from last use.
+- **Non-browser clients: no API keys.** Neither better-auth's API key plugin nor a tokens table was added. The cron endpoint (`/cron/quest-reminders`) checks a shared `X-Cron-Secret` header. Other clients use the per-user capture token that predates O3 (`x-capture-key`, shown and rotated on the admin page), which only works on `POST /saves`, `GET /lists`, `POST /saves/resurface` and `GET /quests`. The notch app doesn't call Orbit yet (its Orbit tab is a placeholder, and its README plans per-device tokens in Keychain). The Go CLI wasn't checked.
+- **Sign-ups closed differently from the plan.** better-auth's `disableSignUp`, not a `SIGNUPS_ENABLED` env var plus a block in the user-create hook. Only email and password sign-in is on, so nothing else can create users today. If social or magic-link sign-in is added, the hook-based block is still needed.
+- **Blocked sign-up alert: not built.** No `ADMIN_EMAIL`, no alert, no throttle. A blocked sign-up gets better-auth's normal rejection and nobody is told.
+- **Email (Resend): live.** Password-reset emails are being delivered in production (confirmed 16 Dec 2026). `RESEND_API_KEY` is required, so the API won't start without it. Sent from the main domain, not an Orbit subdomain. All sending goes through one `send()` in `lib/email.ts`. Emails: password reset, a notice when the password changes, and a notice on every new sign-in (not in the plan).
+- **Forgot password:** as planned. Same response whether or not the email exists, `revokeSessionsOnPasswordReset` is on, and reset emails are capped at one per user every 2 minutes (in memory, since the API is one instance).
+- **First user and invites:** `bun run create-user` (O2, PR #20). With no password, the person sets one with "Forgot password", which also covers invites for now. Reset links still expire after 1 hour, and there's no separate invite token.
+- **Left for later:** iOS (Capacitor) sign-in gets a 403 until `capacitor://localhost` is a trusted origin (native app is a non-goal for now).
