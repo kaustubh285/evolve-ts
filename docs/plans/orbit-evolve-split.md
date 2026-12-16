@@ -35,7 +35,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | R1. Evolve reports via MCP                           | evolve               | not started         |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
-| M1. Data migration + parallel run                    | evolve + orbit       | not started         |
+| M1. Switchover + parallel run                        | evolve + orbit       | not started         |
 | O2b. Migrate the 19 note quests into note saves      | orbit                | not started         |
 | M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
 | O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
@@ -125,7 +125,7 @@ Baseline counts (16 Dec 2026, production, soft-deleted rows excluded; queries in
 - Saves: 1110
 - Distinct exercises in Strong history: 15 (fewer than the 30 to 50 T1 expects)
 
-Still needed: M1 needs per-type quest counts to verify its migration. The Orbit session will add them here.
+Quests, countdowns and remembrals are not migrated to Evolve (decided 16 Dec 2026), so these quest counts are for reference only. No per-type breakdown is needed.
 
 **Done when:** both mains are green, tags and backups exist, counts are filled in.
 
@@ -277,7 +277,7 @@ Rules:
 
 ### L1: D-Luna quests in Evolve (evolve)
 
-- Schema with `parentId` for sub-quests, ported from Orbit's Drizzle schema. Keep names close so M1 is mostly a copy. No list membership (quests are de-linked from lists).
+- Schema with `parentId` for sub-quests, ported from Orbit's Drizzle schema. No list membership (quests are de-linked from lists).
 - Evolve's existing assistant learns quests ("remind me to call the dentist Thursday"). Port Orbit's Haiku parsing and Zod schemas into it.
 - UI: today's quests sit next to D-Sol. Minimal. UI name: **D-Luna**.
 - Port the reminder endpoint and web push into Evolve. Point the LattePanda cron at it. Leave Orbit's running until M2.
@@ -292,24 +292,20 @@ Rules:
 
 **Done when:** I can create and see countdowns in D-Sol without opening Orbit.
 
-### M1: Data migration + parallel run (evolve + orbit)
+### M1: Switchover + parallel run (evolve + orbit)
 
-- Before starting: copy the Phase 0 dumps off the other machine.
-- One-off script in Evolve: `scripts/migrate-from-orbit.ts`. Reads `ORBIT_DATABASE_URL`, writes Evolve's DB. Dry run by default, writes only with `--commit`. Idempotent.
-- Migrates **quests** (with sub-quests) and **countdowns**. Notes are not migrated (they became saves in O2).
-- Single user: user mapping is one constant.
-- Preserve `createdAt`, `completedAt` and due dates. Remap `parentId`. Ignore list membership.
-- **Remembrals:** export to a JSON file kept with the backups. Not migrated.
-- Verify counts against Phase 0.
+- No data is carried over. Quests (with sub-quests), countdowns and remembrals are all quests in Orbit, and none of them move to Evolve. D-Luna and D-Sol's countdowns start empty. Notes are not affected (they became saves in O2).
+- Old quests stay in Orbit's database until M2, and after that only in the backups.
 - In Orbit, hide the quest and countdown UI behind a flag, read-only. Run both for about two weeks.
 - Repoint the notch app, CLI and any other quest consumers.
 
-**Done when:** counts match, the remembrals backup exists, and two weeks pass with no need to open Orbit for quests or countdowns.
+**Done when:** two weeks pass with no need to open Orbit for quests or countdowns.
 
 ### M2: Remove quests, countdowns, remembrals from Orbit (orbit)
 
 - De-link quests from lists (remove the membership rows).
 - Delete quest, countdown and remembral code and UI. Remove Orbit's reminder endpoint.
+- Before dropping the tables: copy the Phase 0 dumps off the other machine. They are the only other copy of the old quests.
 - Drop the tables in a separate, later migration, after a fresh backup.
 - Before dropping `quests`, stop if any rows of type `note` remain (O2b should have moved them all).
 
@@ -368,7 +364,7 @@ Hiding saves from the MCP:
 
 ## Open questions
 
-None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push, notes become a save type in Orbit (O2), quests are de-linked from lists, voice quest creation moves to Evolve at low priority (L2), remembrals are removed for now, "Days left for" moves to D-Sol (S2), Orbit gets a read-only MCP with per-save and per-list hiding (O4).
+None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push, notes become a save type in Orbit (O2), quests are de-linked from lists, voice quest creation moves to Evolve at low priority (L2), remembrals are removed for now, "Days left for" moves to D-Sol (S2), quests, countdowns and remembrals are not migrated (Evolve starts empty, M1), Orbit gets a read-only MCP with per-save and per-list hiding (O4).
 
 ## How to run this with Claude Code
 
