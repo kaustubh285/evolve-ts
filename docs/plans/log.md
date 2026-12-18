@@ -151,3 +151,16 @@ Same review as Evolve's above. No way into Orbit's data without signing in. Orbi
 - **Other fixes:** generic 500s in production (Drizzle messages carry SQL), security headers on the API and the frontend (`vercel.json`, with a `script-src 'self'` CSP, checked locally against the built app), the image proxy only returns images (size and time capped, `nosniff`, sandboxed), the scraper blocks more reserved ranges and internal hostnames, verified TLS to Neon, non-root containers on digest-pinned images, local Postgres and Drizzle Studio on loopback only, `CRON_SECRET` at least 32 characters, API docs off in production, a quest can't be attached to someone else's quest, soft-deleted users are refused, no titles or raw model output in logs, the stale committed `dist`, the unused Railway frontend config and the root `Dockerfile` are gone. That Dockerfile was left from Railway and couldn't start the API (wrong migrations path); Render builds `packages/orbit-api/Dockerfile`, which applies new migrations on every start.
 - Left as is: DNS rebinding in the scraper (needs the fetch to pin the resolved IP) and signed image-proxy URLs. Both are low impact: blind requests only, and only for a signed-in user or the capture token.
 
+## Bugs
+
+Found while using the apps. Each is fixed in a small PR between phases.
+
+### Spotlight saved a pasted Strong workout as a note (evolve, 18 Dec 2026)
+
+- What happened: at the gym, with bad signal and no session on the new URL, the workout went into Strong. Pasting Strong's text into Spotlight afterwards saved it as a note on that day's check-in. Spotlight never understood workouts; the Strong import only lived in D-Terra's history.
+- Fix (branch `fix/strong-paste-and-session-length`): Spotlight runs the Strong parser on the text first (`strongWorkoutsIn`, no AI). A Strong export shows as "Strong workout: <title>" with an "Import into D-Terra" button, which uses the same importer as the history page (so a second paste says "already in D-Terra").
+- Checked: unit tests (a real export is found; ordinary sentences like "leg day today, felt strong" aren't), and a browser run: paste, import, history, paste again.
+
+### Signed out too often (evolve, 18 Dec 2026)
+
+- Better Auth's default session is 7 days. Now 60 days, renewed at most once a day while the app is used (`session` in `src/lib/auth.ts`). Offline use is still T4.

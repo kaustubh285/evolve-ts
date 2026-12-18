@@ -70,6 +70,12 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
+  session: {
+    // Signed in for 60 days, renewed (at most once a day) whenever the app is used.
+    // Better Auth's default is 7 days: too short for an app opened a few times a week.
+    expiresIn: 60 * 60 * 24 * 60,
+    updateAge: 60 * 60 * 24,
+  },
   emailAndPassword: {
     enabled: true,
     // No sendResetPassword: there's no email yet, so the reset endpoints are closed
