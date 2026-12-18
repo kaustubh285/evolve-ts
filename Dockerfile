@@ -5,7 +5,7 @@
 # build. Dependabot (.github/dependabot.yml) opens a PR when a new digest is out.
 
 # ── Build ────────────────────────────────────────────────────────────────────
-FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS build
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS build
 # Bun only for installing (bun.lock); the build itself runs on Node like production.
 COPY --from=oven/bun:1.3@sha256:e10577f0db68676a7024391c6e5cb4b879ebd17188ab750cf10024a6d700e5c4 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
@@ -26,7 +26,7 @@ RUN node ./node_modules/vite/bin/vite.js build \
      fi
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370
 # CA certs for outgoing HTTPS (Anthropic, PostHog, Postgres over TLS).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
