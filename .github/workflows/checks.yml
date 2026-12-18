@@ -1,8 +1,11 @@
-# Runs on every pull request into main. Not yet required by branch protection.
+# Runs on every pull request into main, and on every push to main (plan and log
+# updates go straight to main, and a push there deploys).
 name: Checks
 
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 
@@ -93,7 +96,7 @@ jobs:
       BETTER_AUTH_URL: http://127.0.0.1:3300
       BETTER_AUTH_SECRET: ci-auth-surface-secret-not-used-anywhere-else
       # Allowlisted, but sign-ups stay closed (SIGNUPS_ENABLED unset): the check
-      # expects this email's sign-up to be refused.
+      # expects sign-up to answer 404 (closed), even for this email.
       ALLOWED_EMAILS: ci@example.com
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

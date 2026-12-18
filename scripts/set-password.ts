@@ -4,6 +4,10 @@
 //   DATABASE_URL='<url>' bun run set-password you@example.com            dry run
 //   DATABASE_URL='<url>' bun run set-password you@example.com --commit   for real
 //
+// Lost the authenticator app and the backup codes? Add --disable-two-factor: it also
+// turns two-factor off (deletes the secret and backup codes). Turn it back on from the
+// account page after signing in.
+//
 // Run it in your own terminal: the password is typed hidden and never printed.
 // Standalone on purpose (like migrate.ts): only DATABASE_URL is needed, not the app's
 // other env vars, so it works against production from a laptop.
@@ -13,7 +17,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import pg from "pg";
 
 // Better Auth's defaults (emailAndPassword.minPasswordLength / maxPasswordLength).
-const MIN = 8;
+const MIN = 12; // same as minPasswordLength in src/lib/auth.ts
 const MAX = 128;
 
 // Keys typed past Enter (a paste with a newline, say), kept for the next hidden question.
@@ -22,6 +26,7 @@ let typedAhead = "";
 
 const args = process.argv.slice(2);
 const commit = args.includes("--commit");
+const disableTwoFactor = args.includes("--disable-two-factor");
 const email = args
   .find((a) => !a.startsWith("--"))
   ?.trim()
@@ -30,7 +35,7 @@ const url = process.env.DATABASE_URL;
 
 if (!email || !url) {
   console.error(
-    "usage: DATABASE_URL='<url>' bun run set-password <email> [--commit]",
+    "usage: DATABASE_URL='<url>' bun run set-password <email> [--disable-two-factor] [--commit]",
   );
   process.exit(1);
 }
@@ -81,12 +86,24 @@ try {
     `delete from session where user_id = $1`,
     [row.user_id],
   );
+  let twoFactorNote = "";
+  if (disableTwoFactor) {
+    const secrets = await client.query(
+      `delete from two_factor where user_id = $1`,
+      [row.user_id],
+    );
+    await client.query(
+      `update "user" set two_factor_enabled = false, updated_at = now() where id = $1`,
+      [row.user_id],
+    );
+    twoFactorNote = ` Two-factor ${commit ? "turned off" : "would be turned off"} (${secrets.rowCount} secret(s) removed).`;
+  }
   await client.query(commit ? "commit" : "rollback");
 
   console.log(
     commit
-      ? `Password set for ${email}. ${sessions.rowCount} session(s) signed out. Sign in with the new password.`
-      : `Dry run: would set the password for ${email} and sign out ${sessions.rowCount} session(s). Add --commit to do it.`,
+      ? `Password set for ${email}. ${sessions.rowCount} session(s) signed out. Sign in with the new password.${twoFactorNote}`
+      : `Dry run: would set the password for ${email} and sign out ${sessions.rowCount} session(s).${twoFactorNote} Add --commit to do it.`,
   );
 } finally {
   await client.end();

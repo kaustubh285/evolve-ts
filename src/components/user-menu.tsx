@@ -7,8 +7,8 @@ import {
   UnstyledButton,
   useMantineColorScheme,
 } from "@mantine/core";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { authClient } from "#/lib/auth-client";
 
 /** Avatar in the header → who's signed in, light/dark, Log out. */
@@ -58,6 +58,13 @@ export function UserMenu() {
           ]}
         />
         <Menu.Divider />
+        <Menu.Item
+          component={Link}
+          to="/account"
+          leftSection={<ShieldCheck size={16} />}
+        >
+          Account and security
+        </Menu.Item>
         <Menu.Item leftSection={<LogOut size={16} />} onClick={logOut}>
           Log out
         </Menu.Item>

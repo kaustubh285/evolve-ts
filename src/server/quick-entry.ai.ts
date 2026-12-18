@@ -141,8 +141,10 @@ RULES:
   try {
     json = JSON.parse(raw);
   } catch {
+    // Length only: the answer echoes the user's text, which is health data and
+    // would end up in error logs.
     throw new QuickEntryParseError(
-      `Quick entry: model returned non-JSON: ${raw}`,
+      `Quick entry: model returned non-JSON (${raw.length} chars)`,
     );
   }
 
@@ -157,7 +159,7 @@ RULES:
 
   if (!Array.isArray(withoutNulls)) {
     throw new QuickEntryParseError(
-      `Quick entry: expected a JSON array, got: ${raw}`,
+      `Quick entry: expected a JSON array, got ${typeof withoutNulls}`,
     );
   }
   // Each item on its own: one bad item (an impossible value, often from text trying

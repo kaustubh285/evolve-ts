@@ -7,8 +7,10 @@
 //   1. Every server function in the build's manifest: needs a session (redirects to
 //      /login), except the public ones in src/lib/auth-surface.ts, which return nothing private.
 //   2. Every page under _authed redirects to /login.
-//   3. Better Auth endpoints that need a session refuse, and sign-up is closed.
-//   4. Sign-in is rate limited per client IP.
+//   3. Better Auth endpoints that need a session refuse; the ones the app doesn't use
+//      (src/lib/auth-routes.ts), sign-up included, answer 404.
+//   4. Sign-in is rate limited per client IP, and locked per email after 10 failures.
+//   5. Pages carry the security headers.
 // Sign-ups must be closed on the server under test (the default).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -174,38 +176,49 @@ check(
   "get-session without a cookie",
   `${session.status} ${session.text.slice(0, 80)}`,
 );
-for (const [path, method, body] of [
-  ["/list-sessions", "GET", undefined],
-  ["/update-user", "POST", { name: "x" }],
-  [
-    "/change-password",
-    "POST",
-    { currentPassword: "x", newPassword: "yyyyyyyy" },
-  ],
-  ["/revoke-sessions", "POST", {}],
+// Open endpoints that need a session (or, for the codes, a sign-in challenge).
+for (const [path, body] of [
+  ["/change-password", { currentPassword: "x", newPassword: "y".repeat(12) }],
+  ["/revoke-other-sessions", {}],
+  ["/two-factor/enable", { password: "x" }],
+  ["/two-factor/disable", { password: "x" }],
+  ["/two-factor/get-totp-uri", { password: "x" }],
+  ["/two-factor/generate-backup-codes", { password: "x" }],
+  ["/two-factor/verify-totp", { code: "123456" }],
+  ["/two-factor/verify-backup-code", { code: "abcde-fghij" }],
 ] as const) {
-  const r = await authCall(path, method, body, "203.0.113.20");
+  const r = await authCall(path, "POST", body, "203.0.113.20");
   check(
     r.status === 401,
     `${path} without a cookie`,
     `expected 401, got ${r.status}`,
   );
 }
-// Closed even for an allowlisted email: sign-ups are off unless SIGNUPS_ENABLED=true.
+// Closed: the allowlist answers 404 before Better Auth runs. Sign-up included, even
+// for an allowlisted email (sign-ups are off unless SIGNUPS_ENABLED=true).
 const allowed =
   (process.env.ALLOWED_EMAILS ?? "").split(/[\s,;]+/).find(Boolean) ??
   "ci@example.com";
-const signUp = await authCall(
-  "/sign-up/email",
-  "POST",
-  { email: allowed, password: "surface-check-password", name: "Surface check" },
-  "203.0.113.30",
-);
-check(
-  signUp.status === 403,
-  "sign-up (allowlisted email, sign-ups closed)",
-  `expected 403, got ${signUp.status}`,
-);
+for (const [path, method, body] of [
+  [
+    "/sign-up/email",
+    "POST",
+    { email: allowed, password: "surface-check-pw", name: "Surface check" },
+  ],
+  ["/verify-password", "POST", { password: "x" }],
+  ["/request-password-reset", "POST", { email: allowed }],
+  ["/reset-password", "POST", { newPassword: "y".repeat(12), token: "x" }],
+  ["/reset-password/sometoken", "GET", undefined],
+  ["/sign-in/social", "POST", { provider: "google" }],
+  ["/list-sessions", "GET", undefined],
+  ["/update-user", "POST", { name: "x" }],
+  ["/revoke-sessions", "POST", {}],
+  ["/delete-user", "POST", {}],
+  ["/sign-in/email/", "POST", { email: allowed, password: "x" }],
+] as const) {
+  const r = await authCall(path, method, body, "203.0.113.30");
+  check(r.status === 404, `${path} is closed`, `expected 404, got ${r.status}`);
+}
 
 // ── 4. Rate limit ────────────────────────────────────────────────────────────
 // 5 sign-in attempts a minute per IP; the 6th is refused. A different IP isn't.
@@ -226,6 +239,34 @@ check(
   "sign-in from another IP isn't blocked",
   `got ${otherIp.status}`,
 );
+
+// Per email: 10 wrong passwords, each from a different IP (so the per-IP limit never
+// triggers), lock that email. The next try is refused even from a new IP.
+const target = { email: "locked@example.test", password: "wrong-password" };
+const perEmail: number[] = [];
+for (let i = 0; i < 11; i++)
+  perEmail.push(
+    (await authCall("/sign-in/email", "POST", target, `198.51.100.${i + 1}`))
+      .status,
+  );
+check(
+  perEmail.slice(0, 10).every((s) => s === 401) && perEmail[10] === 429,
+  "sign-in locked per email (11 tries, 11 IPs)",
+  `got ${perEmail.join(", ")}`,
+);
+
+// ── 5. Security headers ──────────────────────────────────────────────────────
+const login = await fetch(`${BASE}/login`, { headers: ORIGIN });
+for (const [name, expected] of [
+  ["strict-transport-security", "max-age="],
+  ["content-security-policy", "frame-ancestors 'none'"],
+  ["x-frame-options", "DENY"],
+  ["x-content-type-options", "nosniff"],
+  ["referrer-policy", "strict-origin-when-cross-origin"],
+] as const) {
+  const value = login.headers.get(name) ?? "";
+  check(value.includes(expected), `header ${name}`, `got "${value}"`);
+}
 
 // ── Result ───────────────────────────────────────────────────────────────────
 console.log(

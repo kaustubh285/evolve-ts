@@ -263,21 +263,14 @@ export async function write(tx: Tx, { days }: Prepared) {
       if (date !== day.date) await ensureCheckIn(tx, day.userId, date);
     mealCount += rows.length;
 
+    // Counts only: the meal text, meals and medications are health data, and
+    // console output ends up in the host's logs.
     log(
-      `${day.date}: ${JSON.stringify(day.meal)} → ${
-        [
-          ...rows.map(
-            (r) =>
-              `${r.slot}: ${r.description}${r.hasProtein ? " (protein)" : ""}`,
-          ),
-          ...meds.map((m) => `medication: ${m.name}`),
-          ...(addedNotes && notesFit ? [`notes: ${addedNotes}`] : []),
-        ].join(" | ") || "nothing"
+      `${day.date}: ${rows.length} meals, ${meds.length} medications${
+        addedNotes && notesFit ? ", notes added" : ""
       }${asText ? " · kept as the original text" : ""}${
-        dropped.length
-          ? ` · protein tick dropped (no meal): ${dropped.join(", ")}`
-          : ""
-      }${ignored.length ? ` · ignored: ${JSON.stringify(ignored)}` : ""}`,
+        dropped.length ? ` · ${dropped.length} protein ticks dropped` : ""
+      }${ignored.length ? ` · ${ignored.length} ignored` : ""}`,
     );
   }
 
@@ -308,9 +301,6 @@ export async function write(tx: Tx, { days }: Prepared) {
       }),
     );
   }
-  for (const e of events)
-    log(`${e.date}: medication "${e.medication}" (${e.type})`);
-
   log(
     `done: ${mealCount} meals from ${days.length} days (${keptAsText} kept as the original text), ${events.length} medications from health events`,
   );
