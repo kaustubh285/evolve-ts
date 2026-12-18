@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { workoutInput } from "#/lib/zod-schemas/workout";
-import { parseSet, parseStrongExport, toWorkoutInput } from "./strong-import";
+import {
+  parseSet,
+  parseStrongExport,
+  strongWorkoutsIn,
+  toWorkoutInput,
+} from "./strong-import";
 
 // The exact text the Strong app copied (2 workouts; the first link closes a cut-off earlier one).
 const SAMPLE = `https://link.strong.app/cjkezvla
@@ -209,5 +214,27 @@ describe("toWorkoutInput", () => {
 
   it("passes the same zod schema the server uses", () => {
     assert.equal(workoutInput.safeParse(input).success, true);
+  });
+});
+
+describe("strongWorkoutsIn: telling a pasted Strong workout from a quick entry", () => {
+  it("finds the workouts in a Strong export", () => {
+    assert.equal(
+      strongWorkoutsIn(SAMPLE).length,
+      parseStrongExport(SAMPLE).workouts.length,
+    );
+    assert.ok(strongWorkoutsIn(SAMPLE).length > 0);
+  });
+
+  it("finds none in ordinary quick entry sentences", () => {
+    for (const text of [
+      "slept at 11, up at 6:45",
+      "poha for breakfast, 2 eggs",
+      "leg day today, felt strong",
+      "walked 8k steps",
+      "Set 1: 25 kg × 12",
+    ]) {
+      assert.deepEqual(strongWorkoutsIn(text), [], text);
+    }
   });
 });
