@@ -274,3 +274,14 @@ export function toWorkoutInput(
     ),
   };
 }
+
+/**
+ * The Strong workouts in some pasted text, or [] if it isn't a Strong export.
+ * Lets quick entry send a pasted Strong workout to the importer instead of the AI
+ * (which would only save it as a note). Only workouts with at least one set count.
+ */
+export function strongWorkoutsIn(text: string): ParsedWorkout[] {
+  return parseStrongExport(text).workouts.filter((w) =>
+    w.exercises.some((e) => e.sets.length > 0),
+  );
+}

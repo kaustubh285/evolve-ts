@@ -119,3 +119,17 @@ Status (16 Dec 2026): done. Script in orbit PR #22 (merged), plus a fix committe
 - Production result: 19 note quests, 19 note saves created, 2 list links copied, 19 quests soft-deleted, 0 missing. 18 had HTML bodies, 1 was empty (now a title-only note), none were plain text, none archived.
 - M2's check now looks for non-deleted `note` rows, since the moved ones stay as soft-deleted rows until `quests` is dropped.
 
+
+## Bugs
+
+Found while using the apps. Each is fixed in a small PR between phases.
+
+### Spotlight saved a pasted Strong workout as a note (evolve, 18 Dec 2026)
+
+- What happened: at the gym, with bad signal and no session on the new URL, the workout went into Strong. Pasting Strong's text into Spotlight afterwards saved it as a note on that day's check-in. Spotlight never understood workouts; the Strong import only lived in D-Terra's history.
+- Fix (branch `fix/strong-paste-and-session-length`): Spotlight runs the Strong parser on the text first (`strongWorkoutsIn`, no AI). A Strong export shows as "Strong workout: <title>" with an "Import into D-Terra" button, which uses the same importer as the history page (so a second paste says "already in D-Terra").
+- Checked: unit tests (a real export is found; ordinary sentences like "leg day today, felt strong" aren't), and a browser run: paste, import, history, paste again.
+
+### Signed out too often (evolve, 18 Dec 2026)
+
+- Better Auth's default session is 7 days. Now 60 days, renewed at most once a day while the app is used (`session` in `src/lib/auth.ts`). Offline use is still T4.
