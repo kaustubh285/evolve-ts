@@ -7,6 +7,7 @@ import env from "#/env";
 import { dateInZone } from "#/lib/dates";
 import { resolvedQuickEntry } from "#/lib/quick-entry";
 import { isoDate } from "#/lib/zod-schemas/common";
+import { takeAiCall } from "./ai-limit";
 import { ensureCheckIn } from "./check-in.db";
 import { authMiddleware } from "./middleware";
 import { parseQuickEntry } from "./quick-entry.ai";
@@ -24,12 +25,13 @@ export const previewQuickEntry = createServerFn({ method: "POST" })
       date: isoDate.optional(),
     }),
   )
-  .handler(({ data, context: { userId } }) =>
-    parseQuickEntry(data.text, {
+  .handler(({ data, context: { userId } }) => {
+    takeAiCall(userId);
+    return parseQuickEntry(data.text, {
       defaultDate: data.date,
       observability: { feature: "quick-entry-parse", distinctId: userId },
-    }),
-  );
+    });
+  });
 
 /**
  * Quick entry, step 2: save one confirmed entry.

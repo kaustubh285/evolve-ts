@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedCheckInIndexRouteImport } from './routes/_authed/check-in/index'
 import { Route as AuthedCheckInDateRouteImport } from './routes/_authed/check-in/$date'
 import { Route as AuthedExpenseIndexRouteImport } from './routes/_authed/expense/index'
@@ -38,6 +39,11 @@ const LoginRoute = LoginRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAccountRoute = AuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedCheckInIndexRoute = AuthedCheckInIndexRouteImport.update({
@@ -109,6 +115,7 @@ const AuthedGymSessionIdRoute = AuthedGymSessionIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
+  '/account': typeof AuthedAccountRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
   '/gym/$date': typeof AuthedGymDateRoute
   '/gym/history': typeof AuthedGymHistoryRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/account': typeof AuthedAccountRoute
   '/': typeof AuthedIndexRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
   '/gym/$date': typeof AuthedGymDateRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/account': typeof AuthedAccountRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/check-in/$date': typeof AuthedCheckInDateRoute
   '/_authed/gym/$date': typeof AuthedGymDateRoute
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/account'
     | '/check-in/$date'
     | '/gym/$date'
     | '/gym/history'
@@ -180,6 +190,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
+    | '/account'
     | '/'
     | '/check-in/$date'
     | '/gym/$date'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authed'
     | '/login'
+    | '/_authed/account'
     | '/_authed/'
     | '/_authed/check-in/$date'
     | '/_authed/gym/$date'
@@ -241,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/account': {
+      id: '/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthedAccountRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/check-in/': {
@@ -338,6 +357,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCheckInDateRoute: typeof AuthedCheckInDateRoute
   AuthedGymDateRoute: typeof AuthedGymDateRoute
@@ -354,6 +374,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountRoute: AuthedAccountRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCheckInDateRoute: AuthedCheckInDateRoute,
   AuthedGymDateRoute: AuthedGymDateRoute,

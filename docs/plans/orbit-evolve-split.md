@@ -23,8 +23,8 @@ Show the plan before editing. Update the tracker and log in the PR. Never merge.
 ### Open loose ends (none blocking)
 
 - T2's "Done when": log a real gym session in D-Terra instead of Strong.
-- No password reset emails in production. `bun run set-password <email> [--commit]` is the way back (T3a in the log). Real reset emails (Resend) are still to do.
-- `CRON_SECRET` and `NTFY_BASE_URL` are in `src/env.ts`, but no cron route exists. Remove or use them (C1 is a good place).
+- No password reset emails in production, and the reset endpoints are closed (`src/lib/auth-routes.ts`). `bun run set-password <email> [--commit]` is the way back (T3a in the log), with `--disable-two-factor` if the authenticator and backup codes are lost too. Real reset emails (Resend) are still to do: open the endpoints in the allowlist when they exist.
+- T3b: the OAuth and MCP endpoints must be added to the allowlist in `src/lib/auth-routes.ts`, each with its reason, or they answer 404. Sign-in alerts and the per-email lockout cover `/sign-in/email` only; check the OAuth sign-in goes through it. The page CSP has `form-action 'self'` (`vite.config.ts`): Chrome applies it to the redirect after a form POST, so an OAuth consent form that redirects to Claude may need its target added.
 - The Phase 0 dumps are only on the other machine. M2 needs them before dropping Orbit's quest tables.
 - Going live and the rollback are in [deploy-public.md](../deploy-public.md).
 
@@ -366,11 +366,11 @@ Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live 
 ### C1: Cleanup, drop unused tables and columns (evolve + orbit, after M2)
 
 - Evolve: drop the unused `workout` and `workout_set` tables (no reads or writes since T2).
-- Orbit: drop the empty `users.clerk_uuid` column.
+- Orbit: drop the empty `users.clerk_uuid` column, and `users.capture_token` (the plaintext capture token, unused since the security review: only its hash is checked; check `capture_token_hash` is set for every row that has a token first).
 - Fresh backup of each database before its migration. One PR per repo.
 - Confirm nothing references the dropped tables or column (grep, typecheck, tests) before writing the migration.
 
-**Done when:** the dropped tables and column are gone, and both apps' tests pass.
+**Done when:** the dropped tables and columns are gone, and both apps' tests pass.
 
 ### O3: Orbit auth, Clerk to better-auth (orbit)
 

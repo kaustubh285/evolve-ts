@@ -71,6 +71,13 @@
       "when": 1797438090386,
       "tag": "0009_d_terra_logger",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797592313546,
+      "tag": "0010_two_factor",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,17 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getIP,
+  isAPIError,
+} from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { db } from "#/db";
 import env from "#/env";
+import { sendSecurityAlert } from "#/lib/security-alerts";
+import { lockedUntil, recordFailure, recordSuccess } from "#/lib/sign-in-guard";
 
 /** "kaustubh@gmail.com" → "k***h@gmail.com" — enough to spot a mismatch in logs. */
 function maskEmail(email: string) {
@@ -11,6 +19,17 @@ function maskEmail(email: string) {
   const shown =
     name.length > 2 ? `${name[0]}***${name.at(-1)}` : `${name[0] ?? ""}***`;
   return `${shown}@${domain}`;
+}
+
+/** "from 203.0.113.9, Safari on iPhone" style context for alerts. */
+function describeClient(req: Request | Headers | undefined) {
+  if (!req) return "";
+  const headers = req instanceof Request ? req.headers : req;
+  const ip = getIP(req, {
+    advanced: { ipAddress: { ipAddressHeaders: env.CLIENT_IP_HEADERS } },
+  });
+  const agent = (headers.get("user-agent") ?? "unknown device").slice(0, 120);
+  return `From ${ip ?? "an unknown IP"}, ${agent}.`;
 }
 
 export const auth = betterAuth({
@@ -53,13 +72,93 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    sendResetPassword: async ({ user, url }) => {
-      if (env.NODE_ENV === "development") {
-        console.log(`Password reset link for ${user.email}: ${url}`);
+    // No sendResetPassword: there's no email yet, so the reset endpoints are closed
+    // (src/lib/auth-routes.ts). Locked out? `bun run set-password`.
+    revokeSessionsOnPasswordReset: true,
+    minPasswordLength: 12,
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      if (lockedUntil(String(ctx.body?.email ?? ""))) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many failed sign-ins. Try again in 15 minutes.",
+        });
       }
-    },
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      const returned = ctx.context.returned;
+      const from = describeClient(ctx.request ?? ctx.headers);
+
+      if (ctx.path === "/sign-in/email") {
+        const email = String(ctx.body?.email ?? "");
+        if (isAPIError(returned)) {
+          if (returned.statusCode !== 401) return;
+          const alert = recordFailure(email);
+          if (alert === "warn") {
+            sendSecurityAlert(
+              "Failed sign-ins",
+              `Several wrong passwords for ${maskEmail(email)}. ${from}`,
+              "high",
+            );
+          } else if (alert === "locked") {
+            sendSecurityAlert(
+              "Sign-in locked",
+              `Too many wrong passwords for ${maskEmail(email)}: locked for 15 minutes. ${from}`,
+              "high",
+            );
+          }
+          return;
+        }
+        recordSuccess(email);
+        const user = ctx.context.newSession?.user as
+          | { twoFactorEnabled?: boolean | null }
+          | undefined;
+        sendSecurityAlert(
+          user?.twoFactorEnabled ? "Password accepted" : "New sign-in",
+          user?.twoFactorEnabled
+            ? `Correct password for ${maskEmail(email)}, waiting for the authenticator code. Not you? Change your password. ${from}`
+            : `${maskEmail(email)} signed in. ${from}`,
+          user?.twoFactorEnabled ? "default" : "high",
+        );
+        return;
+      }
+
+      if (
+        ctx.path === "/two-factor/verify-totp" ||
+        ctx.path === "/two-factor/verify-backup-code"
+      ) {
+        if (isAPIError(returned)) {
+          if (returned.statusCode === 429) {
+            sendSecurityAlert(
+              "Two-factor locked",
+              `Too many wrong codes: locked for 15 minutes. ${from}`,
+              "high",
+            );
+          }
+          return;
+        }
+        // Only the sign-in step carries the challenge cookie; finishing setup doesn't.
+        const challenge = ctx.getCookie(
+          ctx.context.createAuthCookie("two_factor").name,
+        );
+        const email = ctx.context.newSession?.user.email;
+        if (challenge && email) {
+          const backup = ctx.path === "/two-factor/verify-backup-code";
+          sendSecurityAlert(
+            "New sign-in",
+            `${maskEmail(email)} signed in${backup ? " with a backup code" : ""}. ${from}`,
+            "high",
+          );
+        }
+      }
+    }),
   },
   advanced: {
+    // Explicit, so the CSRF and redirect checks never depend on NODE_ENV (Better Auth
+    // skips them when NODE_ENV is "test").
+    disableOriginCheck: false,
+    disableCSRFCheck: false,
     ipAddress: {
       // Rate limits count per client IP. In production the IP comes from a header the
       // proxy in front of us sets (Railway: X-Real-IP), never from one a client can add.
@@ -77,20 +176,23 @@ export const auth = betterAuth({
     // Strict limits wherever guessing a password or a token, or sending email, could
     // pay off. Better Auth has built-in limits for most of these; listing them here
     // keeps every limit in one place. Paths are relative to /api/auth.
+    // Only endpoints that src/lib/auth-routes.ts leaves open need a rule.
     customRules: {
       "/sign-in/*": { window: 60, max: 5 },
       "/sign-up/*": { window: 60, max: 3 },
-      "/request-password-reset": { window: 60, max: 3 },
-      "/forget-password": { window: 60, max: 3 },
-      "/reset-password": { window: 60, max: 5 },
-      "/reset-password/*": { window: 60, max: 5 },
       "/change-password": { window: 60, max: 5 },
-      "/change-email": { window: 60, max: 5 },
-      "/send-verification-email": { window: 60, max: 3 },
-      "/verify-email": { window: 60, max: 5 },
+      // Codes and the password checks on the account page. The plugin's own rule is
+      // 3 per 10 seconds; on top, 5 wrong codes end a sign-in attempt and 10 in a row
+      // lock two-factor for 15 minutes (the plugin's account lockout).
+      "/two-factor/*": { window: 60, max: 10 },
     },
   },
   plugins: [
+    twoFactor({
+      issuer: "Evolve",
+      // Secret and backup codes are stored encrypted with BETTER_AUTH_SECRET (default).
+      // Two-factor only turns on after the first code is verified (default).
+    }),
     // Must stay last so it sees cookies set by other plugins' after-hooks.
     tanstackStartCookies(),
   ],

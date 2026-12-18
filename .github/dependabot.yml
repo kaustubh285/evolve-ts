@@ -1,0 +1,23 @@
+# Weekly PRs for outdated dependencies, base images and actions. Security fixes
+# arrive as soon as they're published, whatever the schedule.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # One PR for all minor and patch bumps; majors each get their own.
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

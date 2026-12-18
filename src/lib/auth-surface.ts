@@ -12,5 +12,5 @@ export const PUBLIC_SERVER_FNS: Record<string, string> = {
 /** Files (under src/) with server route handlers that work without a session. */
 export const PUBLIC_SERVER_ROUTES: Record<string, string> = {
   "routes/api/auth/$.ts":
-    "Better Auth: sign-in and sign-up; its other endpoints check the session themselves",
+    "Better Auth, behind the allowlist in src/lib/auth-routes.ts (everything else is 404); the open endpoints that need a session check it themselves",
 };
