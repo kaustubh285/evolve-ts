@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; T4 deferred; T5 next).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; T4 and cardio trends deferred; T5 is skip reasons only, planned).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -10,7 +10,7 @@ For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 is do
 
 ### Next: T5
 
-Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. T5 is next; its plan is shown before any code.
+Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. T5 is now skip reasons only (cardio trends deferred: not enough cardio logged yet). Its plan is written below and not started.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -66,7 +66,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
-| T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
+| T5. D-Terra post-workout skip reasons                | evolve               | planned             |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
@@ -83,7 +83,7 @@ Ordering:
 - Phase 0 first. Then S1, O1 and O2 are independent and can go in any order.
 - D-Terra (T) comes before D-Luna (L): the gym is used daily, and the calendar is covering quests for now.
 - Orbit's track (O1, O2, O2b, M2, O3, O4) runs alongside Evolve's. M2 waits for M1 and O2b. O4 waits for O3 (it needs better-auth for MCP sign-in).
-- Since 19 Dec 2026: Evolve first until it's stable (T4, T5, R1, L1, S2), then O4. M1, M2 and C1 stay where they are, since they span both apps.
+- Since 19 Dec 2026: Evolve first until it's stable (T5, R1, L1, S2; T4 deferred), then O4. M1, M2 and C1 stay where they are, since they span both apps.
 - R1 needs T3's MCP server. It can happen any time after T3.
 - L2 is low priority and can wait until everything else is done.
 
@@ -95,7 +95,7 @@ Next steps, in order:
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
 6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
-7. T5
+7. T5 (skip reasons only; cardio trends deferred)
 8. R1
 9. L1
 10. S2
@@ -317,15 +317,24 @@ Status: deferred (19 Dec 2026). The gym has wifi. Scoping notes for later:
 - Starting a workout offline needs a server input that takes the whole workout with ids made on the phone.
 - Suggested split: T4a opens offline and shows cached data; T4b logs offline and syncs.
 
-### T5: D-Terra post-workout review + cardio trends (evolve)
+### T5: D-Terra post-workout skip reasons (evolve)
 
-- After a workout is submitted and the phone is online, ask the reason for each skipped exercise (equipment busy, short on time, pain, unwell, other). Quick chips, one screen.
-- If dismissed, unanswered skips count as "carry over", never as failure.
-- New exercises created mid-session get their details filled in (enrichment from free-exercise-db where possible). Mostly done early: the exercise-details Action (PR #35) does it daily through a PR; T5 only needs anything it misses.
-- Cardio: the target is last time's numbers. No auto-progression.
-- Cardio trend view per machine: distance, time and pace over recent sessions.
+Scoped down on 19 Dec 2026 to skip reasons only. One PR, about 3 hours.
 
-**Done when:** skipped exercises always end up with a reason or an explicit carry-over, and I can see whether my rowing and treadmill numbers are improving.
+- After "Finish workout", if any skipped exercise has no reason, D-Terra opens a review screen instead of the day page. Each one gets tap chips: Equipment busy, Short on time, Pain, Unwell, Other. Quick, one screen.
+- "Done" saves the answers. "Skip review" marks the rest **Carry over**, never failure.
+- Both ways an exercise ends up skipped count: tapping Skip mid-workout, and finishing with no checked sets (submit marks it skipped).
+- Finishing an edited workout again asks only about skips that still have no reason. Unskipping an exercise clears its reason (already the case).
+- The workout page shows the reason next to each skipped exercise.
+- No migration: `gym_session_item.skip_reason` exists and nothing writes it yet. Values (zod-checked): `equipment_busy`, `short_on_time`, `pain`, `unwell`, `other`, `carry_over`.
+- The coach: `gym_get_workout_history` already returns `skipReason`. Its description lists the values and says carry over means plan it again soon.
+- Checks: unit tests for the values and which items need a reason; the auth surface check for the new server function; a browser run (finish with skips, pick a chip, "Skip review" marks the rest carry over).
+
+**Done when:** skipped exercises always end up with a reason or an explicit carry-over.
+
+Already covered, nothing to build: cardio targets are last time's numbers with no auto-progression ("Repeat" copies them), and new exercises get their details from the exercise-details Action (PR #35).
+
+Deferred (19 Dec 2026, not enough cardio logged yet): a cardio trend view per machine (distance, time and pace over recent sessions; pace per 500 m for rowing, per km otherwise). It would add a chart package (`@mantine/charts` was the suggestion).
 
 ### R1: Evolve reports via MCP (evolve, after T3)
 
