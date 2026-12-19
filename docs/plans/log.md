@@ -188,6 +188,12 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 
 Found while using the apps. Each is fixed in a small PR between phases.
 
+### The coach read "note: expected string" as a server bug (evolve, 19 Dec 2026)
+
+- What happened: right after the workout note became required, a chat that had loaded the tools before the deploy sent `gym_update_workout` with notes on every item but no top-level `note`. The error ("note: expected string, received undefined") didn't say which note, so Claude decided the server was broken and stopped after three tries. A new chat (fresh tool definitions) works.
+- Fix (branch `fix/coach-note-error`): a missing note now says it's the top-level reasoning for the whole workout, separate from the items' notes, and to add it and send again. Too short says the same. Both messages come back to Claude as the tool error.
+- Checked: unit test for both messages, and the MCP check (66) looks for "top-level note" in the refusal.
+
 ### Coach drafts: targets didn't match the notes, no reasoning for the workout; no way to fix the library (evolve, 19 Dec 2026)
 
 - What happened: the first draft from Claude on the phone worked, but a note said "aim for 14+ on each" while the sets' targets (the numbers in the boxes, which one tap logs) were 12. And there was no note for the workout as a whole, so the next plan couldn't see why this one was chosen. Separately, the library had no rename or delete, so the "Chin up ((Assisted))" typo and leftovers from replaced drafts couldn't be fixed.
