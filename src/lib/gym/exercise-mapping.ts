@@ -105,4 +105,27 @@ export const EXERCISE_MAPPING: Record<string, ExerciseMapping> = {
     trackingType: "distance_time",
     freeExerciseDbId: "Rowing_Stationary",
   },
+
+  // Added by the exercise-details Action (2026-12-19). Check the images in its PR.
+  "Chin up ((Assisted))": {
+    trackingType: "weight_reps",
+    instructions: [
+      "Set the assist machine or band so you can do controlled reps, then grip the bar underhand about shoulder-width.",
+      "Pull until your chin clears the bar, keeping your shoulders down and core tight.",
+      "Lower slowly to full arm extension without dropping or swinging.",
+    ],
+  },
+  // Outdoors. free-exercise-db only has treadmill and trail running, neither the same.
+  Running: {
+    trackingType: "distance_time",
+    instructions: [
+      "Warm up with 5 minutes of brisk walking or very easy jogging.",
+      "Run at a pace where you can still talk in short sentences, landing softly with your feet under your hips.",
+      "Finish with a few minutes of walking, then stretch your calves, hamstrings and quads.",
+    ],
+  },
+  "Seated Overhead Press (Dumbbell)": {
+    trackingType: "weight_reps",
+    freeExerciseDbId: "Seated_Dumbbell_Press",
+  },
 };
