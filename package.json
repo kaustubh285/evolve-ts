@@ -45,7 +45,7 @@
 		"dotenv-expand": "^1000.0.0",
 		"drizzle-kit": "^0.31.9",
 		"drizzle-orm": "^0.45.1",
-		"lucide-react": "^0.577.0",
+		"lucide-react": "^1.92.0",
 		"nitro": "3.0.260610-beta",
 		"pg": "^8.16.3",
 		"posthog-node": "6.10.0",
