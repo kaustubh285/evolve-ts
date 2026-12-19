@@ -200,7 +200,7 @@ Status: done, merged PR #42.
 
 ## R1: Evolve report export, JSON (evolve, Dec 19, 2026)
 
-Status: done, PR #43.
+Status: done, merged PR #43.
 
 - **An export, not an MCP tool** (changed the same day, reasons in the plan): a report only needs to reach Claude now and then, and I share it in a chat myself.
 - **Where:** `/report`, from the user menu ("Export a report"). Start and end date pickers (the last 30 days by default, at most 366), two opt-in boxes (what I ate; health events and medication), **Download** and **Copy**. Built on request, never stored.

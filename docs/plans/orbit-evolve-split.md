@@ -14,7 +14,7 @@ Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wa
 
 T5 finished on 19 Dec 2026 (skip reasons only, merged PR #42): after "Finish workout", D-Terra asks why each skipped exercise was skipped, and anything not answered is marked carry over. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026).
 
-R1 finished on Dec 19, 2026 (PR #43): a report export at `/report` (user menu, "Export a report"), a JSON file or the clipboard for a date range, to share with a Claude chat by hand. It changed from an MCP tool to this export the same day (why: see the R1 section). Still to check: a real Claude chat answering from an export, and Download and Copy on the iPhone. Medication names are now stored lowercase (same PR). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026). Next is L1 (D-Luna quests), which has no detailed plan yet.
+R1 finished on Dec 19, 2026 (merged PR #43): a report export at `/report` (user menu, "Export a report"), a JSON file or the clipboard for a date range, to share with a Claude chat by hand. It changed from an MCP tool to this export the same day (why: see the R1 section). Still to check: a real Claude chat answering from an export, and Download and Copy on the iPhone. Medication names are now stored lowercase (same PR). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026). Next is L1 (D-Luna quests), which has no detailed plan yet.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -73,7 +73,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
 | T5. D-Terra post-workout skip reasons                | evolve               | done, merged PR #42 |
-| R1. Evolve report export (JSON)                      | evolve               | done, PR #43        |
+| R1. Evolve report export (JSON)                      | evolve               | done, merged PR #43 |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
 | M1. Switchover + parallel run                        | evolve + orbit       | not started         |
@@ -102,7 +102,7 @@ Next steps, in order:
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
 6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
 7. ~~T5~~ done 19 Dec 2026, merged PR #42 (skip reasons only; cardio trends deferred)
-8. ~~R1~~ done Dec 19, 2026, PR #43 (a JSON export, not an MCP tool)
+8. ~~R1~~ done Dec 19, 2026, merged PR #43 (a JSON export, not an MCP tool)
 9. L1
 10. S2
 11. O4 (moved after Evolve's phases, 19 Dec 2026)
@@ -362,7 +362,7 @@ Changed on Dec 19, 2026: a manual export, not an MCP tool. Why: a report only ne
 
 **Done when:** I can export a JSON report for a date range, share it in a Claude chat, and get an answer to "how did my sleep and training look this month?" from it.
 
-Status: done (Dec 19, 2026), PR #43. The export works end to end in the browser; the real Claude chat check and the iPhone check are still to do (loose ends). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026).
+Status: done (Dec 19, 2026), merged PR #43. The export works end to end in the browser; the real Claude chat check and the iPhone check are still to do (loose ends). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026).
 
 ### L1: D-Luna quests in Evolve (evolve)
 
