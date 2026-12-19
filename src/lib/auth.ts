@@ -16,6 +16,7 @@ import env from "#/env";
 import { sendSecurityAlert } from "#/lib/security-alerts";
 import { lockedUntil, recordFailure, recordSuccess } from "#/lib/sign-in-guard";
 import {
+  isRegistered,
   pruneUnapprovedClients,
   recentUnapprovedClients,
 } from "#/server/mcp/connections.db";
@@ -55,8 +56,8 @@ let lastFloodAlert = 0;
 
 /**
  * Deletes apps that registered over a day ago and were never approved, at most every
- * 10 minutes. Runs before registrations and authorize requests (where CIMD apps get
- * their row). Approved apps are never touched.
+ * 10 minutes. Runs before authorize requests (where CIMD apps get their row). Approved
+ * apps are never touched.
  */
 async function pruneRegistrations() {
   const now = Date.now();
@@ -65,9 +66,14 @@ async function pruneRegistrations() {
   await pruneUnapprovedClients();
 }
 
-/** Registration is open: refuse new ones while a flood of unapproved ones is waiting. */
-async function guardRegistration() {
+/**
+ * Anyone can register an app by sending its CIMD address to authorize: refuse new ones
+ * while a flood of unapproved ones is waiting. Apps already registered (Claude) are let
+ * through, so a flood can't stop them signing in again.
+ */
+async function guardRegistration(clientId: unknown) {
   await pruneRegistrations();
+  if (typeof clientId !== "string" || (await isRegistered(clientId))) return;
   const now = Date.now();
   if ((await recentUnapprovedClients()) < MAX_UNAPPROVED_PER_DAY) return;
   if (now - lastFloodAlert > 60 * 60_000) {
@@ -139,8 +145,8 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/oauth2/register") return guardRegistration();
-      if (ctx.path === "/oauth2/authorize") return pruneRegistrations();
+      if (ctx.path === "/oauth2/authorize")
+        return guardRegistration(ctx.query?.client_id);
       if (ctx.path !== "/sign-in/email") return;
       if (lockedUntil(String(ctx.body?.email ?? ""))) {
         throw new APIError("TOO_MANY_REQUESTS", {
@@ -247,10 +253,8 @@ export const auth = betterAuth({
       // 3 per 10 seconds; on top, 5 wrong codes end a sign-in attempt and 10 in a row
       // lock two-factor for 15 minutes (the plugin's account lockout).
       "/two-factor/*": { window: 60, max: 10 },
-      // OAuth for Claude (T3b). Token refreshes are rare; registration is open, so
-      // keep it slow. Consent needs the session.
+      // OAuth for Claude (T3b). Token refreshes are rare. Consent needs the session.
       "/oauth2/token": { window: 60, max: 20 },
-      "/oauth2/register": { window: 60, max: 3 },
       "/oauth2/consent": { window: 60, max: 10 },
       "/oauth2/authorize": { window: 60, max: 20 },
     },
@@ -273,11 +277,11 @@ export const auth = betterAuth({
       loginPage: "/login",
       consentPage: "/oauth/consent",
       scopes: [...MCP_SCOPES],
-      // How Claude registers isn't documented, so both ways are on: CIMD (below) and
-      // open dynamic registration. Registering gets a client nothing by itself: every
-      // token still needs the password, the two-factor code and a click on Approve.
-      allowDynamicClientRegistration: true,
-      allowUnauthenticatedClientRegistration: true,
+      // Claude registers with CIMD (below; checked in production, 19 Dec 2026), so
+      // dynamic registration is off and /oauth2/register answers 404. Registering gets
+      // a client nothing by itself anyway: every token still needs the password, the
+      // two-factor code and a click on Approve.
+      allowDynamicClientRegistration: false,
       clientRegistrationDefaultApplicationType: "infer",
       clientRegistrationDefaultScopes: [...MCP_SCOPES],
       clientRegistrationAllowedScopes: [...MCP_SCOPES],

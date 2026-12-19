@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3b live; coach follow-ups merged).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3: coach notes, library edits, CIMD only, in review).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -8,19 +8,14 @@ This file is the single source of truth. Work one phase at a time. At the end of
 
 For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). T3b is live and connected to Claude; the end-to-end test from the phone is next. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: finish T3, one small D-Terra PR, then O4
+### Next: finish T3, then O4
 
 T3b (D-Terra coach via MCP) merged as PR #33 and is live. Since then, all merged: the coach can add exercises that aren't in the library (PR #34), a daily GitHub Action fills in new exercises' details through a PR ([docs/exercise-details.md](../exercise-details.md), PR #35), and the quick-entry evals run in CI on PRs that touch quick entry (PR #37). Notes for each in the [log](log.md).
 
 1. ~~Add Evolve as a custom connector in Claude~~ done 19 Dec 2026: Claude reaches the five tools.
-2. From the Claude iPhone app, ask for a D-Terra workout. The draft should open in D-Terra.
-3. Check which way Claude registered (`oauth_client.client_discovery_id`: `cimd` or empty for dynamic registration) and turn the other off in `src/lib/auth.ts`.
-4. Mark T3 done once a draft from Claude is one I'd log without editing.
-
-Between T3 and O4:
-
-- Merge PR #38, the Action's first exercise-details PR (Seated Overhead Press, Running with hand-written lines, Chin up ((Assisted))).
-- Small PR: rename and delete exercises in D-Terra's library (there's no way to do either today). Fixes the "Chin up ((Assisted))" typo (update its key in `exercise-mapping.ts` in the same PR) and cleans up exercises left behind by replaced coach drafts (PR #34 review).
+2. ~~From the Claude iPhone app, ask for a D-Terra workout~~ done 19 Dec 2026: the draft opened in D-Terra. Two gaps (targets that didn't match the notes, no reasoning for the workout) are fixed in branch `feat/coach-notes-library-edits`, with rename, merge and delete in the library.
+3. ~~Check which way Claude registered~~ CIMD, so dynamic registration is off (same branch).
+4. After that PR deploys: in D-Terra's library, rename "Chin up ((Assisted))" to "Chin Up (Assisted)" and merge. Then ask Claude for a new draft. Mark T3 done once it's one I'd log without editing.
 
 Then O4 (Orbit's read-only MCP), which can copy T3b's setup.
 
@@ -72,7 +67,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | live, testing       |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | live, last check    |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |

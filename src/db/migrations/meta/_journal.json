@@ -92,6 +92,13 @@
       "when": 1797646870313,
       "tag": "0012_coach_plan_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797654094806,
+      "tag": "0013_coach_note",
+      "breakpoints": true
     }
   ]
 }

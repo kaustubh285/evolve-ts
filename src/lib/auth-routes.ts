@@ -37,8 +37,6 @@ const ALWAYS: Record<string, string> = {
     "consent page's Approve or Deny, needs the session and a signed request",
   "POST /oauth2/token":
     "OAuth code or refresh token in, access token out (PKCE, rate limited)",
-  "POST /oauth2/register":
-    "dynamic client registration for Claude; registering grants nothing (rate limited)",
   "POST /oauth2/revoke": "lets a client give back its own token",
 };
 

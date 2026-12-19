@@ -36,8 +36,8 @@ describe("auth route allowlist", () => {
     assert.ok(allowed("GET", "/api/auth/oauth2/authorize"));
     assert.ok(allowed("POST", "/api/auth/oauth2/token"));
     assert.ok(allowed("POST", "/api/auth/oauth2/consent"));
-    assert.ok(allowed("POST", "/api/auth/oauth2/register"));
     for (const path of [
+      "/api/auth/oauth2/register", // dynamic registration is off: Claude uses CIMD
       "/api/auth/token", // session JWTs
       "/api/auth/jwks",
       "/api/auth/oauth2/userinfo",

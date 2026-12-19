@@ -2,12 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { db } from "#/db";
 import env from "#/env";
+import { catalogEntry } from "#/lib/gym/catalog";
 import { parseStrongExport, toWorkoutInput } from "#/lib/strong-import";
 import { dayInput, idInput, isoDate } from "#/lib/zod-schemas/common";
 import {
   addItemInput,
   addSetInput,
   createExerciseInput,
+  deleteExerciseInput,
+  renameExerciseInput,
   saveSetInput,
   skipItemInput,
   startSessionInput,
@@ -20,6 +23,10 @@ import {
   importSession,
   lastUsedDates,
 } from "./gym.db";
+import {
+  deleteExercise as deleteExerciseRow,
+  renameExercise as renameExerciseRow,
+} from "./gym-library.db";
 import * as logger from "./gym-session.db";
 import { authMiddleware } from "./middleware";
 
@@ -58,6 +65,8 @@ export const listExercises = createServerFn({ method: "GET" })
       exercises: exercises.map((e) => ({
         ...e,
         lastUsed: lastUsed.get(e.id) ?? null,
+        // Catalog names come back if renamed or deleted, so the library won't offer it.
+        inCatalog: catalogEntry(e.name) !== null,
       })),
     };
   });
@@ -73,6 +82,26 @@ export const createExercise = createServerFn({ method: "POST" })
   .handler(async ({ data, context: { userId } }) => {
     return db.transaction((tx) => createExerciseRow(tx, userId, data));
   });
+
+/**
+ * Renames a library exercise. A name another exercise already has asks to merge first
+ * (kind "confirm-merge"); sending mergeInto with that exercise's id does it. Rules in
+ * src/lib/gym/library-edits.ts.
+ */
+export const renameExercise = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(renameExerciseInput)
+  .handler(async ({ data, context: { userId } }) =>
+    renameExerciseRow(userId, data),
+  );
+
+/** Deletes a library exercise that no workout uses. */
+export const deleteExercise = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(deleteExerciseInput)
+  .handler(async ({ data, context: { userId } }) =>
+    deleteExerciseRow(userId, data.id),
+  );
 
 /** A date's sessions (drafts too), the open one, and the session Repeat would copy. */
 export const getGymDay = createServerFn({ method: "GET" })

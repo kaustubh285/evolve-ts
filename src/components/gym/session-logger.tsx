@@ -353,6 +353,14 @@ export function SessionLogger(props: SessionLoggerProps) {
         </Group>
       </div>
 
+      {session.coachNote && (
+        <Alert variant="light" color="gray" title="Coach's reasoning">
+          <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+            {session.coachNote}
+          </Text>
+        </Alert>
+      )}
+
       {session.status === "draft" && (
         <Button size="xl" leftSection={<Play size={20} />} onClick={begin}>
           Start workout

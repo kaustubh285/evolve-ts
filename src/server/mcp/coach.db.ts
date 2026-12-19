@@ -75,6 +75,7 @@ export async function workoutHistory(
       durationMin: s.durationMin,
       quality: s.quality,
       notes: s.notes,
+      coachNote: s.coachNote,
       items: s.items
         .filter((i) => !only || only.has(i.exerciseId))
         .map((i) => ({
@@ -383,6 +384,7 @@ async function summary(tx: Tx, userId: string, sessionId: string) {
     date: s.date,
     status: s.status,
     title: s.title,
+    note: s.coachNote,
     items: s.items.map((i) => ({
       exercise: i.exercise.name,
       note: i.coachNote,
@@ -469,6 +471,7 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
       status: "draft",
       source: "coach",
       title: input.title ?? null,
+      coachNote: input.note,
       idempotencyKey: input.idempotencyKey,
       idempotencyFingerprint: fingerprint,
     });
@@ -483,9 +486,9 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
 }
 
 /**
- * Replaces a draft's whole plan (and its title, if given). Only drafts that haven't
- * been started: once I start logging, the session is mine. Sending the same plan twice
- * leaves the same plan.
+ * Replaces a draft's whole plan and its reasoning (and its title, if given). Only
+ * drafts that haven't been started: once I start logging, the session is mine.
+ * Sending the same plan twice leaves the same plan.
  */
 export async function updateWorkout(userId: string, input: UpdateWorkoutInput) {
   return db.transaction(async (tx) => {
@@ -524,6 +527,7 @@ export async function updateWorkout(userId: string, input: UpdateWorkoutInput) {
       .update(gymSession)
       .set({
         updatedAt: new Date(),
+        coachNote: input.note,
         ...(input.title !== undefined ? { title: input.title } : {}),
       })
       .where(eq(gymSession.id, s.id));
