@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: Dec 19, 2026 (T3, T5 and R1 done; T4 and cardio trends deferred; L1 next).
+Status: **final, in progress**. Last updated: Dec 19, 2026 (T3, T5 and R1 done; T4 and cardio trends deferred; quests stay in Orbit for now, so L1, S2, M1, M2 and L2 are on hold; O5 next).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -8,13 +8,15 @@ This file is the single source of truth. Work one phase at a time. At the end of
 
 For a fresh Claude Code session or a new machine. State on Dec 19, 2026: T3, T5 and R1 are done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: L1
+### Next: O5 (Orbit UX pass), then O6 (Orbit quests: todos and events only)
 
-Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. Cardio trends (once part of T5) are deferred too: not enough cardio logged yet.
+Decided Dec 19, 2026: **quests stay in Orbit for now.** Why: I'm used to Orbit's quests. They need work, but that can wait. Orbit needs attention first: many small UX problems (saving from the list picker leaves the sheet open, the list search is at the top where the thumb can't reach, the quick-add sheet has no close button, and likely more). So L1 is on hold, and so is everything that only exists to move quests out of Orbit: S2 (countdowns are Orbit events), M1, M2 and L2. L1's findings and decisions are kept in its section for when it comes back. Next are two Orbit phases: O5 (the UX pass) and O6 (quests become todos and events only, no priority, no guilt for unfinished ones, no push without a time). Then O4. Also asked the same day: Orbit's AI evals run only on PRs that touch AI code, not on every PR (a small chore PR in orbit).
+
+Decided 19 Dec 2026 (before the above): Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. Cardio trends (once part of T5) are deferred too: not enough cardio logged yet.
 
 T5 finished on 19 Dec 2026 (skip reasons only, merged PR #42): after "Finish workout", D-Terra asks why each skipped exercise was skipped, and anything not answered is marked carry over. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026).
 
-R1 finished on Dec 19, 2026 (merged PR #43): a report export at `/report` (user menu, "Export a report"), a JSON file or the clipboard for a date range, to share with a Claude chat by hand. It changed from an MCP tool to this export the same day (why: see the R1 section). Still to check: a real Claude chat answering from an export, and Download and Copy on the iPhone. Medication names are now stored lowercase (same PR). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026). Next is L1 (D-Luna quests), which has no detailed plan yet.
+R1 finished on Dec 19, 2026 (merged PR #43): a report export at `/report` (user menu, "Export a report"), a JSON file or the clipboard for a date range, to share with a Claude chat by hand. It changed from an MCP tool to this export the same day (why: see the R1 section). Still to check: a real Claude chat answering from an export, and Download and Copy on the iPhone. Medication names are now stored lowercase (same PR). Notes in the [log](log.md#r1-evolve-report-export-json-evolve-dec-19-2026).
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -27,7 +29,7 @@ Also merged: day arrows on D-Terra's day page, and the nav's D-Terra link opens 
 - Medication names are stored lowercase since R1 (PR #43). Older entries are still as typed; the report groups them, but D-Sol shows them as they were saved. A patch could rewrite them if that ever matters.
 - No password reset emails in production, and the reset endpoints are closed (`src/lib/auth-routes.ts`). `bun run set-password <email> [--commit]` is the way back (T3a in the log), with `--disable-two-factor` if the authenticator and backup codes are lost too. Real reset emails (Resend) are still to do: open the endpoints in the allowlist when they exist.
 - OAuth for Claude (T3b): new OAuth endpoints must go in the allowlist in `src/lib/auth-routes.ts` with a reason, or they answer 404. The OAuth sign-in goes through `/sign-in/email`, so alerts and the per-email lockout cover it. The consent page posts with `fetch` and then navigates, so the CSP's `form-action 'self'` doesn't apply to the redirect to Claude.
-- The Phase 0 dumps are only on the other machine. M2 needs them before dropping Orbit's quest tables.
+- The Phase 0 dumps are only on the other machine. M2 (on hold) needs them before dropping Orbit's quest tables.
 - Going live and the rollback are in [deploy-public.md](../deploy-public.md).
 - Orbit's frontend on Vercel: every path but `/` (`/sign-in`, `/saves`, `/settings`, `/reset-password`) answers 404 on a direct load, and the security headers aren't applied. Needs a rewrite to `index.html` in Vercel's config; checking it needs Vercel access.
 - A comment in `src/lib/auth.ts` has a real-looking personal email address as its example. Swap it for an `example.com` one.
@@ -74,15 +76,17 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
 | T5. D-Terra post-workout skip reasons                | evolve               | done, merged PR #42 |
 | R1. Evolve report export (JSON)                      | evolve               | done, merged PR #43 |
-| L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
-| S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
-| M1. Switchover + parallel run                        | evolve + orbit       | not started         |
+| L1. D-Luna quests in Evolve                          | evolve (reads orbit) | on hold             |
+| S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | on hold             |
+| M1. Switchover + parallel run                        | evolve + orbit       | on hold             |
 | O2b. Migrate the 19 note quests into note saves      | orbit                | done, merged PR #22 |
-| M2. Remove quests, countdowns, remembrals from Orbit | orbit                | not started         |
+| M2. Remove quests, countdowns, remembrals from Orbit | orbit                | on hold             |
 | O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
 | O4. Orbit read-only MCP                              | orbit                | not started         |
+| O5. Orbit UX pass                                    | orbit                | in progress         |
+| O6. Orbit quests: todos and events only              | orbit                | not started         |
 | C1. Cleanup: drop unused tables and columns          | evolve + orbit       | not started         |
-| L2. D-Luna voice quest creation (low priority)       | evolve               | not started         |
+| L2. D-Luna voice quest creation (low priority)       | evolve               | on hold             |
 
 Ordering:
 
@@ -92,6 +96,7 @@ Ordering:
 - Since 19 Dec 2026: Evolve first until it's stable (T5, R1, L1, S2; T4 deferred), then O4. M1, M2 and C1 stay where they are, since they span both apps.
 - R1 doesn't depend on another phase: since Dec 19, 2026 it's an export in Evolve, not an MCP tool.
 - L2 is low priority and can wait until everything else is done.
+- Since Dec 19, 2026: quests stay in Orbit for now. L1, S2, M1, M2 and L2 are on hold. O5, then O6, then O4. C1 no longer waits for M2 and can go any time.
 
 Next steps, in order:
 
@@ -103,13 +108,12 @@ Next steps, in order:
 6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
 7. ~~T5~~ done 19 Dec 2026, merged PR #42 (skip reasons only; cardio trends deferred)
 8. ~~R1~~ done Dec 19, 2026, merged PR #43 (a JSON export, not an MCP tool)
-9. L1
-10. S2
-11. O4 (moved after Evolve's phases, 19 Dec 2026)
-12. M1
-13. M2
-14. C1
-15. L2 (low priority)
+9. ~~L1~~ on hold Dec 19, 2026 (quests stay in Orbit for now)
+10. O5 (Orbit UX pass)
+11. O6 (Orbit quests: todos and events only)
+12. O4
+13. C1 (no longer waits for M2)
+14. On hold: S2, M1, M2, L2
 
 Bugs found while using the apps go in a "Bugs" section at the bottom of [log.md](log.md) and are fixed in small PRs between phases. They don't wait for a phase.
 
@@ -138,16 +142,16 @@ Both apps get an MCP server, added to Claude as custom connectors: Evolve's read
 | Notes                                                     | Orbit (separate feature) | Orbit, as a save type | like Karakeep: links and text are both saves  |
 | Lists                                                     | Orbit (quests + saves)   | Orbit, saves only     | quests de-linked in M2                        |
 | Meals, sleep, health events, NL assistant                 | Evolve                   | Evolve: D-Sol         | unchanged                                     |
-| "Days left for" countdowns                                | Orbit                    | Evolve: D-Sol         |                                               |
+| "Days left for" countdowns                                | Orbit                    | Evolve: D-Sol         | on hold, stays in Orbit for now               |
 | Workouts                                                  | Strong + Evolve import   | Evolve: D-Terra       | D-Terra replaces Strong for logging           |
-| Quests + sub-quests, AI parsing                           | Orbit                    | Evolve: D-Luna        | Evolve's assistant also accepts quests        |
-| Voice quest creation                                      | Orbit                    | Evolve: D-Luna        | low priority (L2)                             |
-| Reminder endpoint + web push                              | Orbit API                | Evolve API            | LattePanda cron gets repointed                |
-| Remembrals                                                | Orbit                    | removed for now       | data exported to a JSON backup before removal |
+| Quests + sub-quests, AI parsing                           | Orbit                    | Evolve: D-Luna        | on hold, stays in Orbit for now (O6 trims it) |
+| Voice quest creation                                      | Orbit                    | Evolve: D-Luna        | on hold (L2)                                  |
+| Reminder endpoint + web push                              | Orbit API                | Evolve API            | on hold, stays in Orbit for now               |
+| Remembrals                                                | Orbit                    | removed for now       | hidden in O6 (rows kept); JSON backup in M2   |
 | Calendar push                                             | planned                  | dropped               | not needed                                    |
 | AI observability (PostHog)                                | both                     | both                  | unchanged                                     |
 
-Things that read quests today and must be repointed to Evolve: Mac notch app, watch companion idea, Go CLI (if it touches quests), LattePanda reminder cron.
+Things that read quests today and must be repointed to Evolve (when L1 and M1 come back): Mac notch app, watch companion idea, Go CLI (if it touches quests), LattePanda reminder cron.
 
 ## Non-goals for this round
 
@@ -374,12 +378,22 @@ Status: done (Dec 19, 2026), merged PR #43. The export works end to end in the b
 
 **Done when:** I can create, complete, and get reminded about a quest entirely in Evolve.
 
+Status: **on hold** since Dec 19, 2026: quests stay in Orbit for now (why: see "Resume here"). Kept for when it comes back, from the detailed plan written that day:
+
+- **Evolve has no web app manifest and no service worker.** The iPhone can't get web push without them, even from the Home Screen. L1 adds a manifest, a placeholder icon and a push-only service worker (no caching, so T4 stays separate). The Home Screen app keeps its own sign-in, separate from Safari.
+- **Orbit stores due times as UTC instants**, with date-only quests at local noon, and filters days on UTC boundaries. D-Luna would store `due_date` and an optional `due_time` as said, and work out the instant in `APP_TIMEZONE` when it's needed.
+- **Sub-quests never get their own date** (one level only): a day's list loads the parents, then their children, so none are orphaned. Reopening a parent reopens only the sub-quests completed with it (a `completed_with_parent` flag).
+- **Quick entry** gets a `quest` kind (title, date and time as said, subtasks). One parser, so voice (L2) splits compound entries the same way. No timezone name in the prompt. Orbit's quest evals get ported.
+- Decided: two PRs (L1a: table, quick entry, UI; L1b: push, manifest, service worker, reminder endpoint behind `CRON_SECRET`). No push for quests with only a date. Unfinished quests from earlier days show under a neutral "From earlier" group on today. No priority.
+
 ### S2: "Days left for" countdowns in D-Sol (evolve)
 
 - Port Orbit's "Days left for" feature into D-Sol, with the same behaviour.
 - Upcoming countdowns show on D-Sol's today view.
 
 **Done when:** I can create and see countdowns in D-Sol without opening Orbit.
+
+Status: on hold since Dec 19, 2026, with L1 (countdowns are Orbit events).
 
 ### M1: Switchover + parallel run (evolve + orbit)
 
@@ -391,6 +405,8 @@ Status: done (Dec 19, 2026), merged PR #43. The export works end to end in the b
 
 **Done when:** two weeks pass with no need to open Orbit for quests or countdowns.
 
+Status: on hold since Dec 19, 2026, with L1.
+
 ### M2: Remove quests, countdowns, remembrals from Orbit (orbit)
 
 - De-link quests from lists (remove the membership rows).
@@ -401,14 +417,18 @@ Status: done (Dec 19, 2026), merged PR #43. The export works end to end in the b
 
 **Done when:** Orbit's schema and UI contain only saves (links and notes), lists of saves, and their supporting tables.
 
-### C1: Cleanup, drop unused tables and columns (evolve + orbit, after M2)
+Status: on hold since Dec 19, 2026, with L1.
+
+### C1: Cleanup, drop unused tables and columns (evolve + orbit)
 
 - Evolve: drop the unused `workout` and `workout_set` tables (no reads or writes since T2).
-- Orbit: drop the empty `users.clerk_uuid` column, and `users.capture_token` (the plaintext capture token, unused since the security review: only its hash is checked; check `capture_token_hash` is set for every row that has a token first).
+- Orbit: drop the unused `quests.priority` column (unused since O6) and the empty `users.clerk_uuid` column, and `users.capture_token` (the plaintext capture token, unused since the security review: only its hash is checked; check `capture_token_hash` is set for every row that has a token first).
 - Fresh backup of each database before its migration. One PR per repo.
 - Confirm nothing references the dropped tables or column (grep, typecheck, tests) before writing the migration.
 
 **Done when:** the dropped tables and columns are gone, and both apps' tests pass.
+
+Since Dec 19, 2026, C1 no longer waits for M2 (on hold): none of its tables or columns go away with the quest tables.
 
 ### O3: Orbit auth, Clerk to better-auth (orbit)
 
@@ -460,6 +480,29 @@ Hiding saves from the MCP:
 - Fix the known issue while porting: Safari records mp4 and Chrome records webm/opus, which can make Sarvam STT fail.
 
 **Done when:** I can create a quest by voice in Evolve on my iPhone.
+
+Status: on hold since Dec 19, 2026, with L1.
+
+### O5: Orbit UX pass (orbit)
+
+Orbit is used every day, and many small things get in the way on the phone. Known on Dec 19, 2026:
+
+- Saving a link from "Choose lists" ("Save bookmark") saves it but leaves the quick-add sheet open. It should close when that was the last card.
+- In the list picker, the search box is at the top of a sheet that fills most of the screen, far from the thumb. On phones it moves to the bottom, just above Done and Save.
+- The quick-add sheet has no close button on phones (only swipe down or tap outside). Add one.
+
+Then a walkthrough of the main phone flows at phone width (quick add, saves, lists, a save's details, the week board). Everything else found goes in a list, and I pick what's fixed in this PR.
+
+**Done when:** the three known problems are fixed, and the walkthrough's picked fixes are in, checked at phone width.
+
+### O6: Orbit quests, todos and events only (orbit)
+
+- Only todos and events can be created: quick add, the quest form, voice and the AI parser. Notes, dailies and memories can't be created, and the memories timeline page goes. Their existing rows stay in the database, hidden from every view. Nothing is deleted.
+- Priority is removed from the forms, the cards, the parser and the API. The column stays, unused, until C1.
+- Unfinished quests from earlier days show under a neutral "From earlier" group on today: no red, no counts, no "Move them to today?" prompts.
+- A quest with only a date gets no push. Date-only quests are stored at local noon today, so the reminder cron can't tell them from a real 12:00 quest: a new `all_day` flag (a migration that only adds a column). Existing quests count as timed, so an open future quest at noon still reminds once.
+
+**Done when:** only todos and events can be made, priority is gone from the app, earlier unfinished quests show neutrally on today, and a date-only quest never sends a push.
 
 ## Open questions
 

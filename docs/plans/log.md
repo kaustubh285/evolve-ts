@@ -216,6 +216,14 @@ Status: done, merged PR #43.
 - Checked: lint, typecheck, 165 unit tests (27 new: weeks, bedtime averaging, every section, opt-ins off by default, no notes, the 366-day limit, set lines with reps and RPE, medication names from the form and quick entry, grouping older names), the auth surface check (98, the new server function and page included) against a local production build on a throwaway database. Browser run on the dev server with a throwaway account and a seeded week, phone size: the menu opens the page; Download gives the right file name and numbers (a draft left out, a skip reason counted, bedtime 00:00); ticking both boxes and Copy adds meal descriptions and health, with the seeded notes nowhere in the file; picking a start date from the calendar changes the range; a dose typed as "  IBUPROFEN   Gel" in D-Sol's form saved as "ibuprofen gel".
 - Not checked yet: a real Claude chat answering from an export, and Copy on the iPhone.
 
+## Decision: quests stay in Orbit for now (both, Dec 19, 2026)
+
+- **What:** L1 (D-Luna quests in Evolve) is on hold, and with it S2, M1, M2 and L2. Quests, countdowns and reminders stay in Orbit.
+- **Why:** I'm used to Orbit's quests. They need work, but that can wait. Orbit itself needs attention first: many small UX problems on the phone.
+- **Instead:** O5 (Orbit UX pass), then O6 (quests become todos and events only, no priority, unfinished quests from earlier days shown neutrally on today, no push for quests with only a date), then O4.
+- **Kept for later:** L1's detailed plan from the same day is summarized in its section of the plan. The main finding: Evolve has no web app manifest or service worker, which iPhone web push needs.
+- Orbit's AI evals move out of the every-PR checks into their own workflow that runs only when AI code changes (asked the same day).
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.
