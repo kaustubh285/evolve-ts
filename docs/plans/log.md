@@ -168,6 +168,12 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 - **After review** (same PR): registering deletes apps never approved after a day and pauses at 200 unapproved a day (alert); the consent page leads with the redirect address, since names can be faked; a reused idempotency key with a different plan is refused (`gym_session.idempotency_fingerprint`, migration 0012); `title: null` removes a draft's title; history is capped at 90 days and the newest 60 sessions (`truncated`); health event notes and medication only with `includeHealthNotes`.
 - Checked: lint, typecheck (TypeScript 7 after merging main), 95 unit tests, the auth surface check (88) and the new MCP check (51) against a local production build on a throwaway database.
 
+## Chore: quick-entry evals in CI (evolve, 19 Dec 2026)
+
+- The evals already existed (`evals/quick-entry.eval.ts`, `bun run evals`, 5 Dec 2026): 24 cases against the real parser, 21 must-pass and 3 known-failing. Nothing ran them.
+- Now `.github/workflows/evals.yml` runs them on PRs that touch quick entry (`src/server/quick-entry.ai.ts`, `src/server/ai.ts`, `src/lib/quick-entry.ts`, the meal schema, `evals/`), and by hand from the Actions tab. About 5 cents a run. Not on every PR, and not after deploys: PostHog's AI tracking covers production.
+- API errors (bad key, outage) are reported as ERROR, apart from the score, and still fail the run. Fork and Dependabot PRs get no secrets, so the job skips with a warning.
+- Next use: moving quick entry from Claude Haiku 4.5 to Claude Haiku 5.5. Change the model, open the PR, compare the run with this one.
 ## Chore: exercise-details Action (evolve, 19 Dec 2026)
 
 - Why: since the coach can add exercises (bug fix "The coach couldn't plan an exercise that wasn't in the library"), new ones arrive with no instructions or images. Doing the mapping by hand in Claude Code each time was the alternative.

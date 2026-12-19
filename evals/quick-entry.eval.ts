@@ -1,13 +1,17 @@
 // Evals for the quick-entry parser: real Claude Haiku calls (~$0.002 per case).
-// Run: `bun run evals`. Not part of `bun test` (the file isn't *.test.ts).
+// Run: `bun run evals`. Not part of `bun test` (the file isn't *.test.ts). CI runs it on
+// PRs that touch quick entry (.github/workflows/evals.yml).
 //
 //  - Must-pass cases: CI fails if any of them fails. A failing case is retried once
 //    first, to absorb the occasional off answer (model output varies a little).
+//  - An API error (bad key, rate limit after the SDK's own retries, outage) isn't a
+//    model failure: it's reported as ERROR, apart from the score, and still fails CI.
 //  - knownFailing cases: things the parser gets wrong today. Always reported, never
 //    fail CI. If one starts passing, the report says so — then make it must-pass.
 //
 // Times: the clock is pinned to Tue 1 Dec 2026 in Europe/London (GMT, so local = UTC).
 
+import Anthropic from "@anthropic-ai/sdk";
 import type { ResolvedQuickEntry } from "#/lib/quick-entry";
 import { parseQuickEntry } from "#/server/quick-entry.ai";
 
@@ -343,7 +347,10 @@ const cases: Case[] = [
 ];
 
 // ── Runner ─────────────────────────────────────────────────────────────────
-async function attempt(c: Case): Promise<string[]> {
+/** What's wrong with the answer ([] = pass), or the API error that stopped the call. */
+async function attempt(
+  c: Case,
+): Promise<{ problems: string[]; apiError?: string }> {
   try {
     const entries = await parseQuickEntry(c.text, {
       now: new Date(c.now ?? NOW),
@@ -351,20 +358,26 @@ async function attempt(c: Case): Promise<string[]> {
       defaultDate: c.defaultDate,
       observability: false, // evals never go to PostHog
     });
-    return c.expect(entries);
+    return { problems: c.expect(entries) };
   } catch (e) {
-    return [`threw: ${e instanceof Error ? e.message : String(e)}`];
+    // The plumbing, not the model: kept out of the score.
+    if (e instanceof Anthropic.APIError)
+      return { problems: [], apiError: `${e.status ?? ""} ${e.message}` };
+    // An unusable answer (QuickEntryParseError) is the model's.
+    return {
+      problems: [`threw: ${e instanceof Error ? e.message : String(e)}`],
+    };
   }
 }
 
 async function run(c: Case) {
-  let problems = await attempt(c);
+  let result = await attempt(c);
   let retried = false;
-  if (problems.length > 0 && !c.knownFailing) {
+  if ((result.problems.length > 0 || result.apiError) && !c.knownFailing) {
     retried = true;
-    problems = await attempt(c);
+    result = await attempt(c);
   }
-  return { c, problems, retried };
+  return { c, ...result, retried };
 }
 
 // A few at a time: quicker than one by one, gentle on rate limits.
@@ -374,9 +387,13 @@ for (let i = 0; i < cases.length; i += 4) {
 }
 
 let failed = 0;
-for (const { c, problems, retried } of results) {
+let errors = 0;
+for (const { c, problems, apiError, retried } of results) {
   const ok = problems.length === 0;
-  if (c.knownFailing) {
+  if (apiError) {
+    errors++;
+    console.log(`! ERROR  ${c.name} (API, not scored): ${apiError}`);
+  } else if (c.knownFailing) {
     console.log(
       ok
         ? `⚠ XPASS  ${c.name} — passes now; remove knownFailing`
@@ -391,8 +408,13 @@ for (const { c, problems, retried } of results) {
 }
 
 const known = cases.filter((c) => c.knownFailing).length;
+const mustPassErrors = results.filter(
+  (r) => r.apiError && !r.c.knownFailing,
+).length;
+const scored = cases.length - known - mustPassErrors;
 console.log(
-  `\n${cases.length - known - failed}/${cases.length - known} must-pass cases passed` +
-    (known ? `, ${known} known-failing reported` : ""),
+  `\n${scored - failed}/${scored} must-pass cases passed` +
+    (known ? `, ${known} known-failing reported` : "") +
+    (errors ? `, ${errors} couldn't run (API errors, see above)` : ""),
 );
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 || errors > 0 ? 1 : 0);
