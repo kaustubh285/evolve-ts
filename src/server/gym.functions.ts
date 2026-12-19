@@ -12,6 +12,7 @@ import {
   deleteExerciseInput,
   renameExerciseInput,
   saveSetInput,
+  saveSkipReasonsInput,
   skipItemInput,
   startSessionInput,
   updateSessionInput,
@@ -203,6 +204,14 @@ export const submitSession = createServerFn({ method: "POST" })
   .validator(idInput)
   .handler(async ({ data: { id }, context: { userId } }) => {
     return db.transaction((tx) => logger.submitSession(tx, userId, id));
+  });
+
+/** The answers from the review after "Finish workout" (T5). */
+export const saveSkipReasons = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(saveSkipReasonsInput)
+  .handler(async ({ data, context: { userId } }) => {
+    return db.transaction((tx) => logger.saveSkipReasons(tx, userId, data));
   });
 
 export const deleteSession = createServerFn({ method: "POST" })

@@ -3,6 +3,7 @@ import { LinkCard } from "#/components/links";
 import { formatIso, timeInZone } from "#/lib/dates";
 import { formatMinutes } from "#/lib/format";
 import { summarizeSets } from "#/lib/gym/logger";
+import { skipReasonLabel } from "#/lib/zod-schemas/gym";
 import type { SessionFull } from "#/server/gym-session.db";
 
 // A D-Terra session at a glance. Used by D-Sol, Home, the history and the day page.
@@ -15,12 +16,15 @@ const STATUS_LABEL = {
   submitted: null,
 } as const;
 
-/** "Lat Pulldown (Cable)" + "3 sets · top 25 kg", or "skipped" / "swapped". */
+/** "Lat Pulldown (Cable)" + "3 sets · top 25 kg", or "skipped · pain" / "swapped". */
 export function itemLines(session: SessionWithItems) {
   return session.items.map((item) => {
     const finished = item.sets.filter((s) => s.completedAt);
     let detail: string;
-    if (item.status === "skipped") detail = "skipped";
+    if (item.status === "skipped")
+      detail = item.skipReason
+        ? `skipped · ${skipReasonLabel(item.skipReason).toLowerCase()}`
+        : "skipped";
     else if (item.status === "swapped") detail = "swapped";
     else if (finished.length)
       detail = summarizeSets(item.exercise.trackingType, finished);

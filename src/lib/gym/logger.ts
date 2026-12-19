@@ -2,7 +2,11 @@
 // means, and how items end up when a session is submitted. No DB, no React, so the
 // browser, the server and the tests all use the same rules.
 
-import type { GymItemStatus, GymTrackingType } from "#/lib/zod-schemas/gym";
+import type {
+  GymItemStatus,
+  GymSkipReason,
+  GymTrackingType,
+} from "#/lib/zod-schemas/gym";
 
 /** A set's values. Weight in kg, distance in metres, time in seconds. */
 export type SetValues = {
@@ -104,7 +108,8 @@ export const targetsFrom = (sets: Partial<Target>[]): Target[] =>
 /**
  * An item's status once the session is submitted. Planned with at least one finished set
  * → done. Added with one → stays added (done, and not in the plan: the coach can see what
- * got added). Planned or added with none → skipped, with no reason (T5 asks).
+ * got added). Planned or added with none → skipped, with no reason (the review after
+ * finishing asks: needsSkipReason).
  * Skipped and swapped stay as they are.
  */
 export function resolveItemStatus(
@@ -119,6 +124,30 @@ export function resolveItemStatus(
 /** An item still open for logging (not skipped or swapped out). */
 export const isActive = (status: GymItemStatus) =>
   status !== "skipped" && status !== "swapped";
+
+/**
+ * Whether the review after "Finish workout" asks about this item (T5): skipped, by a tap
+ * or by finishing with no checked sets, and no reason yet.
+ */
+export const needsSkipReason = (item: {
+  status: GymItemStatus;
+  skipReason: string | null;
+}) => item.status === "skipped" && item.skipReason == null;
+
+/**
+ * The review's answers: what was picked for each item, carry over for the rest. "Done"
+ * sends this; "Skip review" sends it with nothing picked. So every skipped exercise ends
+ * up with a reason or an explicit carry over.
+ */
+export function reviewAnswers(
+  itemIds: string[],
+  picked: Partial<Record<string, GymSkipReason>>,
+): { itemId: string; reason: GymSkipReason }[] {
+  return itemIds.map((itemId) => ({
+    itemId,
+    reason: picked[itemId] ?? "carry_over",
+  }));
+}
 
 /** Minutes from start to submit, at least 1. Null without a start. */
 export function durationMinutes(startedAt: Date | null, submittedAt: Date) {

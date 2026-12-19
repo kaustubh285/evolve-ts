@@ -40,7 +40,25 @@ export const GYM_ITEM_STATUSES = [
   "planned",
 ] as const;
 
+// Why a skipped exercise was skipped (T5), asked after "Finish workout". Stored as plain
+// text (gym_session_item.skip_reason), so adding one needs no migration.
+// carry_over: not answered ("Skip review"). Never a failure: plan it again soon.
+export const GYM_SKIP_REASONS = [
+  "equipment_busy",
+  "short_on_time",
+  "pain",
+  "unwell",
+  "other",
+  "carry_over",
+] as const;
+
+/** The chips on the review screen, in order. Carry over is what "Skip review" gives. */
+export const GYM_SKIP_REASON_CHIPS = GYM_SKIP_REASONS.filter(
+  (r) => r !== "carry_over",
+);
+
 export type GymTrackingType = (typeof GYM_TRACKING_TYPES)[number];
+export type GymSkipReason = (typeof GYM_SKIP_REASONS)[number];
 export type GymExerciseSource = (typeof GYM_EXERCISE_SOURCES)[number];
 export type GymSessionStatus = (typeof GYM_SESSION_STATUSES)[number];
 export type GymSessionSource = (typeof GYM_SESSION_SOURCES)[number];
@@ -54,6 +72,19 @@ export const trackingTypeLabel = (type: GymTrackingType) =>
     time: "Time",
     reps: "Reps",
   })[type];
+
+/** "equipment_busy" → "Equipment busy". Anything else (none today) shows as is. */
+export const skipReasonLabel = (reason: string) =>
+  (
+    ({
+      equipment_busy: "Equipment busy",
+      short_on_time: "Short on time",
+      pain: "Pain",
+      unwell: "Unwell",
+      other: "Other",
+      carry_over: "Carry over",
+    }) as Record<string, string>
+  )[reason] ?? reason;
 
 // ── Logger inputs (T2) ───────────────────────────────────────────────────────
 // One small call per action. New rows carry an id made on the phone, so sending the
@@ -86,6 +117,14 @@ export const addItemInput = z.object({
 export const skipItemInput = z.object({
   itemId: z.uuid(),
   skipped: z.boolean(),
+});
+
+/** The review screen's answers: one reason per skipped exercise (carry_over for the rest). */
+export const saveSkipReasonsInput = z.object({
+  sessionId: z.uuid(),
+  reasons: z
+    .array(z.object({ itemId: z.uuid(), reason: z.enum(GYM_SKIP_REASONS) }))
+    .max(100),
 });
 
 /** A set as the phone has it: its values (target already filled in) and whether it's checked. */

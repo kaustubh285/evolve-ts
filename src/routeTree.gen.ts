@@ -30,6 +30,7 @@ import { Route as AuthedWorkoutDateRouteImport } from './routes/_authed/workout/
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiGymMissingDetailsRouteImport } from './routes/api/gym/missing-details'
 import { Route as AuthedGymSessionIdRouteImport } from './routes/_authed/gym/session/$id'
+import { Route as AuthedGymSessionIdReviewRouteImport } from './routes/_authed/gym/session/$id_.review'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -135,6 +136,12 @@ const AuthedGymSessionIdRoute = AuthedGymSessionIdRouteImport.update({
   path: '/gym/session/$id',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedGymSessionIdReviewRoute =
+  AuthedGymSessionIdReviewRouteImport.update({
+    id: '/gym/session/$id_/review',
+    path: '/gym/session/$id/review',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/health/': typeof AuthedHealthIndexRoute
   '/workout/': typeof AuthedWorkoutIndexRoute
   '/gym/session/$id': typeof AuthedGymSessionIdRoute
+  '/gym/session/$id/review': typeof AuthedGymSessionIdReviewRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -179,6 +187,7 @@ export interface FileRoutesByTo {
   '/health': typeof AuthedHealthIndexRoute
   '/workout': typeof AuthedWorkoutIndexRoute
   '/gym/session/$id': typeof AuthedGymSessionIdRoute
+  '/gym/session/$id/review': typeof AuthedGymSessionIdReviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -203,6 +212,7 @@ export interface FileRoutesById {
   '/_authed/health/': typeof AuthedHealthIndexRoute
   '/_authed/workout/': typeof AuthedWorkoutIndexRoute
   '/_authed/gym/session/$id': typeof AuthedGymSessionIdRoute
+  '/_authed/gym/session/$id_/review': typeof AuthedGymSessionIdReviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/health/'
     | '/workout/'
     | '/gym/session/$id'
+    | '/gym/session/$id/review'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/health'
     | '/workout'
     | '/gym/session/$id'
+    | '/gym/session/$id/review'
   id:
     | '__root__'
     | '/_authed'
@@ -272,6 +284,7 @@ export interface FileRouteTypes {
     | '/_authed/health/'
     | '/_authed/workout/'
     | '/_authed/gym/session/$id'
+    | '/_authed/gym/session/$id_/review'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -433,6 +446,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedGymSessionIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/gym/session/$id_/review': {
+      id: '/_authed/gym/session/$id_/review'
+      path: '/gym/session/$id/review'
+      fullPath: '/gym/session/$id/review'
+      preLoaderRoute: typeof AuthedGymSessionIdReviewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -451,6 +471,7 @@ interface AuthedRouteChildren {
   AuthedHealthIndexRoute: typeof AuthedHealthIndexRoute
   AuthedWorkoutIndexRoute: typeof AuthedWorkoutIndexRoute
   AuthedGymSessionIdRoute: typeof AuthedGymSessionIdRoute
+  AuthedGymSessionIdReviewRoute: typeof AuthedGymSessionIdReviewRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -468,6 +489,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedHealthIndexRoute: AuthedHealthIndexRoute,
   AuthedWorkoutIndexRoute: AuthedWorkoutIndexRoute,
   AuthedGymSessionIdRoute: AuthedGymSessionIdRoute,
+  AuthedGymSessionIdReviewRoute: AuthedGymSessionIdReviewRoute,
 }
 
 const AuthedRouteWithChildren =
