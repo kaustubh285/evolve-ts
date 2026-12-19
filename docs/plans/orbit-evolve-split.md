@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; O4 next).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; Evolve first, T4 next).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -8,13 +8,13 @@ This file is the single source of truth. Work one phase at a time. At the end of
 
 For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 is done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: O4
+### Next: T4
 
-O4 is Orbit's read-only MCP. It can copy T3b's setup: Better Auth's MCP plugin, CIMD only, the consent page, and `scripts/check-mcp.ts`.
+Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is next; its plan is shown before any code.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
-Small fix waiting (planned 19 Dec 2026, not built): previous and next day arrows on D-Terra's day page, plus a "Today" button on other days. The nav's D-Terra link would go to `/gym/history` and stay highlighted on every D-Terra page.
+Small fix in review: day arrows on D-Terra's day page, and the nav's D-Terra link opens `/gym/history` (PR #41).
 
 ### Open loose ends (none blocking)
 
@@ -83,6 +83,7 @@ Ordering:
 - Phase 0 first. Then S1, O1 and O2 are independent and can go in any order.
 - D-Terra (T) comes before D-Luna (L): the gym is used daily, and the calendar is covering quests for now.
 - Orbit's track (O1, O2, O2b, M2, O3, O4) runs alongside Evolve's. M2 waits for M1 and O2b. O4 waits for O3 (it needs better-auth for MCP sign-in).
+- Since 19 Dec 2026: Evolve first until it's stable (T4, T5, R1, L1, S2), then O4. M1, M2 and C1 stay where they are, since they span both apps.
 - R1 needs T3's MCP server. It can happen any time after T3.
 - L2 is low priority and can wait until everything else is done.
 
@@ -93,12 +94,12 @@ Next steps, in order:
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
-6. O4
-7. T4
-8. T5
-9. R1
-10. L1
-11. S2
+6. T4
+7. T5
+8. R1
+9. L1
+10. S2
+11. O4 (moved after Evolve's phases, 19 Dec 2026)
 12. M1
 13. M2
 14. C1
