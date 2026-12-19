@@ -29,6 +29,17 @@ const ALWAYS: Record<string, string> = {
     "second sign-in step (signed challenge cookie, 5 tries) or finishing setup",
   "POST /two-factor/verify-backup-code":
     "second sign-in step with a backup code (same limits)",
+  // OAuth for Claude's connector (T3b). Getting a token always takes the password, the
+  // two-factor code and Approve on the consent page; tokens only work at /api/mcp.
+  "GET /oauth2/authorize":
+    "OAuth start: sends the browser to /login, then /oauth/consent (rate limited)",
+  "POST /oauth2/consent":
+    "consent page's Approve or Deny, needs the session and a signed request",
+  "POST /oauth2/token":
+    "OAuth code or refresh token in, access token out (PKCE, rate limited)",
+  "POST /oauth2/register":
+    "dynamic client registration for Claude; registering grants nothing (rate limited)",
+  "POST /oauth2/revoke": "lets a client give back its own token",
 };
 
 /** Open only while SIGNUPS_ENABLED=true. The user-create hook refuses them anyway. */

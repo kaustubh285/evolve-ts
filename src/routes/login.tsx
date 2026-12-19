@@ -24,7 +24,9 @@ import { authClient } from "#/lib/auth-client";
 
 export const Route = createFileRoute("/login")({
   // Already signed in? Skip the form. Runs before render, on server and client.
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
+    // An OAuth sign-in (Claude's connector, T3b) asked to sign in again: show the form.
+    if (isOAuthSignIn(location.searchStr)) return;
     if (await hasSession()) {
       throw redirect({ to: "/" });
     }
@@ -33,6 +35,23 @@ export const Route = createFileRoute("/login")({
   loader: async () => ({ canSignUp: await signupsOpen() }),
   component: LoginPage,
 });
+
+/**
+ * True when Better Auth's OAuth server sent the browser here: the URL carries its
+ * signed request. The client plugin (src/lib/auth-client.ts) sends it along with the
+ * sign-in, so signing in continues to the consent page instead of the app.
+ */
+function isOAuthSignIn(search: string) {
+  const params = new URLSearchParams(search);
+  return params.has("client_id") && params.has("sig");
+}
+
+/** Where an OAuth sign-in continues: the consent page, or back to the app (Claude). */
+function oauthNext(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const { redirect, url } = data as { redirect?: unknown; url?: unknown };
+  return redirect === true && typeof url === "string" ? url : null;
+}
 
 // Same as minPasswordLength in src/lib/auth.ts; anything shorter fails server-side.
 const MIN_PASSWORD = 12;
@@ -92,10 +111,15 @@ function LoginPage() {
       setNeedsCode(true);
       return;
     }
-    await signedIn();
+    await signedIn(data);
   }
 
-  async function signedIn() {
+  async function signedIn(data: unknown) {
+    const next = oauthNext(data);
+    if (next) {
+      window.location.assign(next);
+      return;
+    }
     // Re-run loaders/beforeLoad so they see the new session cookie.
     await router.invalidate();
     await navigate({ to: "/" });
@@ -201,7 +225,7 @@ function TwoFactorStep({
   onDone,
   onRestart,
 }: {
-  onDone: () => Promise<void>;
+  onDone: (data: unknown) => Promise<void>;
   onRestart: (message: string) => void;
 }) {
   const [useBackup, setUseBackup] = useState(false);
@@ -215,12 +239,12 @@ function TwoFactorStep({
     if (!trimmed) return;
     setBusy(true);
     setError(null);
-    const { error } = useBackup
+    const { data, error } = useBackup
       ? await authClient.twoFactor.verifyBackupCode({ code: trimmed })
       : await authClient.twoFactor.verifyTotp({ code: trimmed });
     setBusy(false);
     if (!error) {
-      await onDone();
+      await onDone(data);
       return;
     }
     setCode("");

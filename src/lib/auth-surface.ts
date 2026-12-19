@@ -13,4 +13,8 @@ export const PUBLIC_SERVER_FNS: Record<string, string> = {
 export const PUBLIC_SERVER_ROUTES: Record<string, string> = {
   "routes/api/auth/$.ts":
     "Better Auth, behind the allowlist in src/lib/auth-routes.ts (everything else is 404); the open endpoints that need a session check it themselves",
+  "routes/api/mcp.ts":
+    "MCP endpoint for Claude (T3b): needs an OAuth access token for this URL with the gym scope, from an app still connected on the account page; without one it's 401",
+  "routes/[.]well-known/$.ts":
+    "OAuth discovery documents for Claude: public by design, they list endpoints and scopes, no user data",
 };

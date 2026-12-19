@@ -104,7 +104,9 @@ for (const name of Object.keys(PUBLIC_RESULTS)) {
 }
 
 // ── 2. Pages ─────────────────────────────────────────────────────────────────
-// Every full path from the generated route tree, with sample params filled in.
+// Every full path from the generated route tree, with sample params filled in. Not the
+// server routes: /api/* (auth is checked below, MCP by scripts/check-mcp.ts) and the
+// public OAuth discovery documents under /.well-known/ (also check-mcp.ts).
 const tree = readFileSync(join(ROOT, "src/routeTree.gen.ts"), "utf8");
 const fullPaths = tree.slice(
   tree.indexOf("fullPaths:"),
@@ -112,7 +114,12 @@ const fullPaths = tree.slice(
 );
 const pages = [...fullPaths.matchAll(/'([^']+)'/g)]
   .map((m) => m[1] as string)
-  .filter((p) => p !== "/login" && !p.startsWith("/api/"))
+  .filter(
+    (p) =>
+      p !== "/login" &&
+      !p.startsWith("/api/") &&
+      !p.startsWith("/.well-known/"),
+  )
   .map((p) =>
     p
       .replace("$date", "2026-12-16")

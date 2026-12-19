@@ -1,3 +1,6 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
@@ -6,12 +9,16 @@ import {
   getIP,
   isAPIError,
 } from "better-auth/api";
-import { twoFactor } from "better-auth/plugins";
+import { jwt, twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { db } from "#/db";
 import env from "#/env";
 import { sendSecurityAlert } from "#/lib/security-alerts";
 import { lockedUntil, recordFailure, recordSuccess } from "#/lib/sign-in-guard";
+import {
+  pruneUnapprovedClients,
+  recentUnapprovedClients,
+} from "#/server/mcp/connections.db";
 
 /** "kaustubh@gmail.com" → "k***h@gmail.com" — enough to spot a mismatch in logs. */
 function maskEmail(email: string) {
@@ -30,6 +37,50 @@ function describeClient(req: Request | Headers | undefined) {
   });
   const agent = (headers.get("user-agent") ?? "unknown device").slice(0, 120);
   return `From ${ip ?? "an unknown IP"}, ${agent}.`;
+}
+
+/**
+ * The MCP endpoint (src/routes/api/mcp.ts), as Claude sees it. Access tokens are issued
+ * for this exact URL and refused anywhere else.
+ */
+export const MCP_RESOURCE = new URL("/api/mcp", env.BETTER_AUTH_URL).href;
+
+/** OAuth scopes. `gym` reads D-Terra and writes draft workouts. */
+export const MCP_SCOPES = ["gym", "offline_access"] as const;
+
+/** Unapproved app registrations allowed per day before registration pauses. */
+const MAX_UNAPPROVED_PER_DAY = 200;
+let lastPrune = 0;
+let lastFloodAlert = 0;
+
+/**
+ * Deletes apps that registered over a day ago and were never approved, at most every
+ * 10 minutes. Runs before registrations and authorize requests (where CIMD apps get
+ * their row). Approved apps are never touched.
+ */
+async function pruneRegistrations() {
+  const now = Date.now();
+  if (now - lastPrune < 10 * 60_000) return;
+  lastPrune = now;
+  await pruneUnapprovedClients();
+}
+
+/** Registration is open: refuse new ones while a flood of unapproved ones is waiting. */
+async function guardRegistration() {
+  await pruneRegistrations();
+  const now = Date.now();
+  if ((await recentUnapprovedClients()) < MAX_UNAPPROVED_PER_DAY) return;
+  if (now - lastFloodAlert > 60 * 60_000) {
+    lastFloodAlert = now;
+    sendSecurityAlert(
+      "App registration paused",
+      `${MAX_UNAPPROVED_PER_DAY}+ apps registered in the last day without being approved. New registrations are refused until they age out (a day).`,
+      "high",
+    );
+  }
+  throw new APIError("TOO_MANY_REQUESTS", {
+    message: "Registration is paused. Try again later.",
+  });
 }
 
 export const auth = betterAuth({
@@ -76,6 +127,9 @@ export const auth = betterAuth({
     expiresIn: 60 * 60 * 24 * 60,
     updateAge: 60 * 60 * 24,
   },
+  // The JWT plugin's /token hands out a session JWT signed with the same key as MCP
+  // access tokens. Nothing here uses it (and the allowlist keeps it closed anyway).
+  disabledPaths: ["/token"],
   emailAndPassword: {
     enabled: true,
     // No sendResetPassword: there's no email yet, so the reset endpoints are closed
@@ -85,6 +139,8 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/oauth2/register") return guardRegistration();
+      if (ctx.path === "/oauth2/authorize") return pruneRegistrations();
       if (ctx.path !== "/sign-in/email") return;
       if (lockedUntil(String(ctx.body?.email ?? ""))) {
         throw new APIError("TOO_MANY_REQUESTS", {
@@ -191,6 +247,12 @@ export const auth = betterAuth({
       // 3 per 10 seconds; on top, 5 wrong codes end a sign-in attempt and 10 in a row
       // lock two-factor for 15 minutes (the plugin's account lockout).
       "/two-factor/*": { window: 60, max: 10 },
+      // OAuth for Claude (T3b). Token refreshes are rare; registration is open, so
+      // keep it slow. Consent needs the session.
+      "/oauth2/token": { window: 60, max: 20 },
+      "/oauth2/register": { window: 60, max: 3 },
+      "/oauth2/consent": { window: 60, max: 10 },
+      "/oauth2/authorize": { window: 60, max: 20 },
     },
   },
   plugins: [
@@ -199,6 +261,32 @@ export const auth = betterAuth({
       // Secret and backup codes are stored encrypted with BETTER_AUTH_SECRET (default).
       // Two-factor only turns on after the first code is verified (default).
     }),
+    // Signs MCP access tokens. Keys live in the jwks table, private keys encrypted
+    // with BETTER_AUTH_SECRET (default). No JWT header on normal session responses.
+    jwt({ disableSettingJwtHeader: true }),
+    // Evolve is the OAuth server Claude signs in to (T3b). Claude is sent to /login
+    // (password, then two-factor), then to /oauth/consent to approve. Tokens are bound
+    // to MCP_RESOURCE and can only reach the MCP endpoint. Comes after twoFactor so
+    // sign-in only resumes the OAuth flow once both steps are done.
+    mcp({
+      resource: MCP_RESOURCE,
+      loginPage: "/login",
+      consentPage: "/oauth/consent",
+      scopes: [...MCP_SCOPES],
+      // How Claude registers isn't documented, so both ways are on: CIMD (below) and
+      // open dynamic registration. Registering gets a client nothing by itself: every
+      // token still needs the password, the two-factor code and a click on Approve.
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationDefaultApplicationType: "infer",
+      clientRegistrationDefaultScopes: [...MCP_SCOPES],
+      clientRegistrationAllowedScopes: [...MCP_SCOPES],
+      // An hour, renewed with the refresh token. Disconnecting on the account page
+      // also stops a token that hasn't expired yet (src/routes/api/mcp.ts).
+      accessTokenExpiresIn: 60 * 60,
+    }),
+    // Client ID Metadata Documents: the client's id is a URL of a document it hosts.
+    cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     // Must stay last so it sees cookies set by other plugins' after-hooks.
     tanstackStartCookies(),
   ],

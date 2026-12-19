@@ -1,30 +1,29 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 16 Dec 2026 (full queue, C1 cleanup, M1 re-entry list).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3b built, in review).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
 ## Resume here
 
-For a fresh Claude Code session or a new machine. State on 16 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). Next is T3b. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
+For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). T3b is in review. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: T3b, D-Terra coach via MCP (evolve, branch `feat/t3b-dterra-mcp`)
+### Next: finish T3b, then O4
 
-What was asked for, on top of the T3 section below:
+T3b (D-Terra coach via MCP, branch `feat/t3b-dterra-mcp`) is built and in review. After it merges and deploys:
 
-1. A remote MCP endpoint, with better-auth's MCP plugin as the OAuth server.
-2. The five tools from T3, with Evolve validating every input. `create_workout` and `update_workout` only ever write **draft** sessions, with an idempotency key.
-3. Coach notes from `create_workout` show in the T2 logger. Decide in the plan: T2 shows `coach_note` once under the exercise name, while T3 says "under the placeholder".
-4. Tests for validation, idempotency and auth (no token, no access). The MCP endpoint is a new public route, so it goes in `src/lib/auth-surface.ts` with its reason, and the auth surface check (`scripts/check-auth-surface.ts`, CI) must show it refuses without a token.
-5. Steps for testing locally with the MCP Inspector, then adding it as a custom connector in Claude (web and mobile).
+1. Add Evolve as a custom connector in Claude on the web, sign in with the two-factor code, Approve ([docs/mcp.md](../mcp.md)).
+2. From the Claude iPhone app, ask for today's D-Terra workout. The draft should open in D-Terra.
+3. Check which way Claude registered (`oauth_client.client_discovery_id`: `cimd` or empty for dynamic registration) and turn the other off in `src/lib/auth.ts`.
+4. Mark T3 done once a draft from Claude is one I'd log without editing.
 
-Show the plan before editing. Update the tracker and log in the PR. Never merge. Things T3a set up that T3b must respect: sign-ups are closed (the user-create hook would block an OAuth flow that tries to create a user), rate limits count per `X-Real-IP`, and every server function needs `authMiddleware` unless listed in `src/lib/auth-surface.ts`.
+Then O4 (Orbit's read-only MCP), which can copy T3b's setup.
 
 ### Open loose ends (none blocking)
 
 - T2's "Done when": log a real gym session in D-Terra instead of Strong.
 - No password reset emails in production, and the reset endpoints are closed (`src/lib/auth-routes.ts`). `bun run set-password <email> [--commit]` is the way back (T3a in the log), with `--disable-two-factor` if the authenticator and backup codes are lost too. Real reset emails (Resend) are still to do: open the endpoints in the allowlist when they exist.
-- T3b: the OAuth and MCP endpoints must be added to the allowlist in `src/lib/auth-routes.ts`, each with its reason, or they answer 404. Sign-in alerts and the per-email lockout cover `/sign-in/email` only; check the OAuth sign-in goes through it. The page CSP has `form-action 'self'` (`vite.config.ts`): Chrome applies it to the redirect after a form POST, so an OAuth consent form that redirects to Claude may need its target added.
+- OAuth for Claude (T3b): new OAuth endpoints must go in the allowlist in `src/lib/auth-routes.ts` with a reason, or they answer 404. The OAuth sign-in goes through `/sign-in/email`, so alerts and the per-email lockout cover it. The consent page posts with `fetch` and then navigates, so the CSP's `form-action 'self'` doesn't apply to the redirect to Claude.
 - The Phase 0 dumps are only on the other machine. M2 needs them before dropping Orbit's quest tables.
 - Going live and the rollback are in [deploy-public.md](../deploy-public.md).
 
@@ -63,7 +62,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a live, T3b next  |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a live, T3b review |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
@@ -91,7 +90,7 @@ Next steps, in order:
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
-5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. T3b (MCP coach): next, branch `feat/t3b-dterra-mcp`.
+5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. T3b (MCP coach): in review, branch `feat/t3b-dterra-mcp`.
 6. O4
 7. T4
 8. T5
@@ -282,7 +281,7 @@ Tools (coarse, few, Evolve does all validation):
 - `list_exercises`: library with IDs and tracking types.
 - `get_workout_history(from, to, exerciseIds?)`: sets, targets vs actuals, RPE, skips and skip reasons.
 - `get_recent_context`: days since last session, recent sleep, any health events (e.g. migraine) logged today or yesterday.
-- `create_workout(date, items)`: writes a **draft** session. Rejects unknown exercises and targets that don't fit the tracking type. Each item has a `note` for Claude's reasoning (e.g. "+2.5kg, hit 12 reps on every set"), shown under the placeholder in T2.
+- `create_workout(date, items)`: writes a **draft** session. Rejects unknown exercises and targets that don't fit the tracking type. Each item has a `note` for Claude's reasoning (e.g. "+2.5kg, hit 12 reps on every set"), shown under the exercise name in T2.
 - `update_workout(sessionId, changes)`: edit a draft ("swap the leg press, it's always busy on Tuesdays").
 
 Rules:
@@ -294,7 +293,7 @@ Rules:
 
 **Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
 
-Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) is next. Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve).
+Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) is in review; setup and testing in [docs/mcp.md](../mcp.md). Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve) and [for T3b](log.md#t3b-d-terra-coach-via-mcp-evolve-19-dec-2026).
 
 ### T4: D-Terra offline, PWA + local persistence (evolve)
 
