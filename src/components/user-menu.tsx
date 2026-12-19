@@ -8,10 +8,10 @@ import {
   useMantineColorScheme,
 } from "@mantine/core";
 import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { FileDown, LogOut, ShieldCheck } from "lucide-react";
 import { authClient } from "#/lib/auth-client";
 
-/** Avatar in the header → who's signed in, light/dark, Log out. */
+/** Avatar in the header → who's signed in, light/dark, report export, account, Log out. */
 export function UserMenu() {
   const router = useRouter();
   // From the _authed layout's beforeLoad (getViewer).
@@ -58,6 +58,13 @@ export function UserMenu() {
           ]}
         />
         <Menu.Divider />
+        <Menu.Item
+          component={Link}
+          to="/report"
+          leftSection={<FileDown size={16} />}
+        >
+          Export a report
+        </Menu.Item>
         <Menu.Item
           component={Link}
           to="/account"
