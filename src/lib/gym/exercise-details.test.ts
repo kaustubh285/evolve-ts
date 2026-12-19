@@ -8,7 +8,9 @@ import {
   checkPick,
   type FreeExercise,
   isExerciseName,
+  mdCell,
   rankCandidates,
+  todaysBatch,
 } from "./exercise-details";
 
 const ex = (id: string, name: string, equipment: string | null) => ({
@@ -172,5 +174,31 @@ describe("addMappingEntries", () => {
     assert.throws(() =>
       addMappingEntries("export const X = 1;\n", [], "2026-12-19"),
     );
+  });
+});
+
+describe("todaysBatch", () => {
+  const names = Array.from({ length: 25 }, (_, i) => `n${i}`);
+
+  it("takes everything when there's room", () => {
+    assert.deepEqual(todaysBatch(names.slice(0, 5), 20, 7), names.slice(0, 5));
+  });
+
+  it("moves the window each day, so every name gets a turn", () => {
+    const seen = new Set<string>();
+    for (let day = 0; day < 5; day++)
+      for (const n of todaysBatch(names, 10, day)) seen.add(n);
+    assert.equal(seen.size, 25);
+    assert.notDeepEqual(todaysBatch(names, 10, 1), todaysBatch(names, 10, 2));
+    assert.equal(todaysBatch(names, 10, 3).length, 10);
+  });
+});
+
+describe("mdCell", () => {
+  it("keeps cells, links and HTML from forming", () => {
+    const out = mdCell("a | b [x](http://e.vil) <img src=x> `code`\nnext");
+    assert.ok(!/(^|[^\\])[|[\]<>`]/.test(out), out);
+    assert.equal(mdCell("Farmer's Walk"), "Farmer\\'s Walk");
+    assert.equal(mdCell("Plank"), "Plank");
   });
 });

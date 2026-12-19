@@ -11,6 +11,7 @@ import { GITHUB_OIDC_ISSUER, verifyWorkflowToken } from "./github-oidc";
 
 const pin = {
   repository: "someone/evolve-ts",
+  repositoryId: "123456789",
   workflow: ".github/workflows/exercise-details.yml",
   audience: "https://evolve.example.com",
 };
@@ -24,6 +25,7 @@ const keys = createLocalJWKSet({
 
 const good = {
   repository: pin.repository,
+  repository_id: pin.repositoryId,
   ref: "refs/heads/main",
   event_name: "schedule",
   workflow_ref: `${pin.repository}/${pin.workflow}@refs/heads/main`,
@@ -63,6 +65,10 @@ describe("verifyWorkflowToken", () => {
     const now = Math.floor(Date.now() / 1000);
     const bad: [string, Promise<string>][] = [
       ["another repo", token({ ...good, repository: "someone/fork" })],
+      [
+        "a new repo under the same name",
+        token({ ...good, repository_id: "987654321" }),
+      ],
       ["a pull request ref", token({ ...good, ref: "refs/pull/1/merge" })],
       ["another branch", token({ ...good, ref: "refs/heads/feature" })],
       ["a pull_request event", token({ ...good, event_name: "pull_request" })],

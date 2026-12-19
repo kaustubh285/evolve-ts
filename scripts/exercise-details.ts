@@ -17,15 +17,19 @@ import {
   type FreeExercise,
   isExerciseName,
   type MappingEntry,
+  mdCell,
   rankCandidates,
+  todaysBatch,
 } from "#/lib/gym/exercise-details";
 import { EXERCISE_MAPPING } from "#/lib/gym/exercise-mapping";
+import {
+  FREE_EXERCISE_DB as FREE_DB,
+  FREE_EXERCISE_DB_COMMIT,
+} from "#/lib/gym/free-exercise-db";
 import { nameKey } from "#/lib/gym/legacy";
 import { GYM_TRACKING_TYPES } from "#/lib/zod-schemas/gym";
 
 const MAPPING_FILE = "src/lib/gym/exercise-mapping.ts";
-const FREE_DB =
-  "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main";
 const MAX_PER_RUN = 20;
 const PR_BODY = process.env.PR_BODY_FILE ?? "exercise-details-pr.md";
 
@@ -96,9 +100,15 @@ for (const e of odd)
   console.log(
     `Skipped a name with unusual characters: ${JSON.stringify(e.name)}`,
   );
-const todo = found
-  .filter((e) => isExerciseName(e.name) && !mapped.has(nameKey(e.name)))
-  .slice(0, MAX_PER_RUN);
+// A different window of at most MAX_PER_RUN each day, so names Claude's pick keeps
+// failing on can't crowd out new ones.
+const todo = todaysBatch(
+  found
+    .filter((e) => isExerciseName(e.name) && !mapped.has(nameKey(e.name)))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+  MAX_PER_RUN,
+  Math.floor(Date.now() / 86_400_000),
+);
 if (todo.length === 0) {
   output(false);
   process.exit(0);
@@ -167,7 +177,7 @@ const notes: string[] = [];
 for (const e of todo) {
   const result = checkPick(e, shortlist.get(e.name) ?? [], picks.get(e.name));
   if (typeof result === "string")
-    notes.push(`- ${e.name}: skipped (${result})`);
+    notes.push(`- ${mdCell(e.name)}: skipped (${mdCell(result)})`);
   else entries.push(result);
 }
 for (const n of notes) console.log(n);
@@ -184,16 +194,33 @@ writeFileSync(
   addMappingEntries(readFileSync(MAPPING_FILE, "utf8"), entries, today),
 );
 
-const byId = new Map(all.map((e) => [e.id, e]));
+// Every piece of text from Evolve, Claude or upstream goes through mdCell, so it can't
+// break the table or turn into links or HTML.
+const byId = new Map(
+  all.map((e) => [e.id, e as FreeExercise & { images?: string[] }]),
+);
 const rows = entries.map((e) => {
   if ("freeExerciseDbId" in e) {
-    const ex = byId.get(e.freeExerciseDbId) as FreeExercise & {
-      images?: string[];
-    };
-    const img = ex.images?.[0];
-    return `| ${e.name} | ${e.trackingType} | ${ex.name} (\`${ex.id}\`) | ${img ? `<img src="${FREE_DB}/exercises/${img}" width="120">` : ""} |`;
+    const ex = byId.get(e.freeExerciseDbId);
+    const img = ex?.images?.[0];
+    const src = img ? encodeURI(`${FREE_DB}/exercises/${img}`) : "";
+    return `| ${mdCell(e.name)} | ${e.trackingType} | ${mdCell(ex?.name ?? e.freeExerciseDbId)} | ${src ? `<img src="${src}" width="120">` : ""} |`;
   }
-  return `| ${e.name} | ${e.trackingType} | none, hand-written: ${e.instructions.join(" ")} | |`;
+  return `| ${mdCell(e.name)} | ${e.trackingType} | none: hand-written | |`;
+});
+// The instruction text that will show in D-Terra, so it gets reviewed too.
+const texts = entries.flatMap((e) => {
+  const lines =
+    "freeExerciseDbId" in e
+      ? (byId.get(e.freeExerciseDbId)?.instructions ?? [])
+      : e.instructions;
+  return [
+    `<details><summary>${mdCell(e.name)}</summary>`,
+    "",
+    ...lines.map((l, i) => `${i + 1}. ${mdCell(l)}`),
+    "",
+    "</details>",
+  ];
 });
 writeFileSync(
   PR_BODY,
@@ -206,7 +233,13 @@ writeFileSync(
     "| Exercise | Tracking | free-exercise-db match | Image |",
     "| --- | --- | --- | --- |",
     ...rows,
+    "",
+    "**Instructions** (as they'll show in D-Terra):",
+    "",
+    ...texts,
     ...(notes.length ? ["", "Skipped this time:", ...notes] : []),
+    "",
+    `free-exercise-db at commit \`${FREE_EXERCISE_DB_COMMIT.slice(0, 12)}\` (pinned in \`src/lib/gym/free-exercise-db.ts\`).`,
     "",
     "The workflow ran lint, the typecheck and the tests before opening this. PRs opened by an Action don't start CI on their own.",
     "",

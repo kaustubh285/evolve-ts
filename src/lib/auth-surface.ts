@@ -16,7 +16,7 @@ export const PUBLIC_SERVER_ROUTES: Record<string, string> = {
   "routes/api/mcp.ts":
     "MCP endpoint for Claude (T3b): needs an OAuth access token for this URL with the gym scope, from an app still connected on the account page; without one it's 401",
   "routes/api/gym/missing-details.ts":
-    "For the exercise-details Action: needs a GitHub OIDC token from that one workflow on main (no session); names and tracking types of exercises with no details, nothing else. 404 unless EXERCISE_DETAILS_REPOSITORY is set",
+    "For the exercise-details Action: needs a GitHub OIDC token from that one workflow on main (no session); names and tracking types of exercises with no details, nothing else. 404 unless EXERCISE_DETAILS_REPOSITORY and its id are set",
   "routes/[.]well-known/$.ts":
     "OAuth discovery documents for Claude: public by design, they list endpoints and scopes, no user data",
 };

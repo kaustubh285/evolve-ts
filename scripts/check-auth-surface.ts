@@ -230,7 +230,7 @@ for (const [path, method, body] of [
 // ── 3b. Exercise-details endpoint ────────────────────────────────────────────
 // Only a GitHub OIDC token from the exercise-details workflow on main gets an answer
 // (unit tests in src/lib/github-oidc.test.ts cover the token rules). Here: nothing
-// without one. Needs EXERCISE_DETAILS_REPOSITORY set on the server (404 otherwise).
+// without one. Needs EXERCISE_DETAILS_REPOSITORY and _ID set on the server (404 otherwise).
 const details = `${BASE}/api/gym/missing-details`;
 const b64 = (o: unknown) =>
   Buffer.from(JSON.stringify(o)).toString("base64url");

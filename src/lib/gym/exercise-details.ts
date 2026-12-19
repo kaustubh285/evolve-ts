@@ -145,3 +145,25 @@ export function addMappingEntries(
   const header = `\n\n  // Added by the exercise-details Action (${date}). Check the images in its PR.`;
   return `${source.slice(0, end)}${header}\n${blocks.join("\n")}${source.slice(end)}`;
 }
+
+/**
+ * Up to `n` items, a different window each day (`day` = days since 1970), so names that
+ * keep failing can't hold back the rest forever: every name gets its turn.
+ */
+export function todaysBatch<T>(list: T[], n: number, day: number): T[] {
+  if (list.length <= n) return list;
+  const start = (day * n) % list.length;
+  return [...list.slice(start), ...list.slice(0, start)].slice(0, n);
+}
+
+/**
+ * Text that stays text in a Markdown table cell: every ASCII punctuation mark is
+ * backslash-escaped (CommonMark allows it for all of them), so a pipe can't start a
+ * new cell and brackets, backticks or tags can't become links, code or HTML.
+ */
+export function mdCell(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[!-/:-@[-`{-~]/g, (c) => `\\${c}`);
+}

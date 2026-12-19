@@ -20,6 +20,8 @@ const githubKeys = createRemoteJWKSet(
 export type WorkflowPin = {
   /** "owner/repo" */
   repository: string;
+  /** GitHub's numeric id for it: a deleted repo's name can be reused, its id can't. */
+  repositoryId: string;
   /** The workflow file, e.g. ".github/workflows/exercise-details.yml" */
   workflow: string;
   /** What the token must be for: this app's origin. */
@@ -28,6 +30,7 @@ export type WorkflowPin = {
 
 type GithubClaims = JWTPayload & {
   repository?: string;
+  repository_id?: string;
   ref?: string;
   event_name?: string;
   workflow_ref?: string;
@@ -59,6 +62,7 @@ export async function verifyWorkflowToken(
   const main = "refs/heads/main";
   const ok =
     payload.repository === pin.repository &&
+    payload.repository_id === pin.repositoryId &&
     payload.ref === main &&
     EVENTS.has(payload.event_name ?? "") &&
     payload.workflow_ref === `${pin.repository}/${pin.workflow}@${main}`;

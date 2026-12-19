@@ -19,18 +19,21 @@ const json = (body: unknown, status = 200) =>
  * For the exercise-details Action (docs/exercise-details.md): the names and tracking
  * types of exercises with no library details yet. Nothing else: no ids, users, sets or
  * dates. Only the scheduled (or manually run) workflow on the main branch of
- * EXERCISE_DETAILS_REPOSITORY gets an answer, proven by a GitHub OIDC token; anyone
- * else gets 401. Unset repository → 404, as if the endpoint didn't exist.
+ * EXERCISE_DETAILS_REPOSITORY (checked by name and numeric id) gets an answer, proven by
+ * a GitHub OIDC token; anyone else gets 401. Either unset → 404, as if the endpoint
+ * didn't exist.
  */
 async function handle({ request }: { request: Request }) {
   const repository = env.EXERCISE_DETAILS_REPOSITORY;
-  if (!repository) return json({ error: "Not found" }, 404);
+  const repositoryId = env.EXERCISE_DETAILS_REPOSITORY_ID;
+  if (!repository || !repositoryId) return json({ error: "Not found" }, 404);
   const token = request.headers
     .get("authorization")
     ?.match(/^Bearer ([\w.-]+)$/)?.[1];
   const claims = token
     ? await verifyWorkflowToken(token, {
         repository,
+        repositoryId,
         workflow: EXERCISE_DETAILS_WORKFLOW,
         audience: new URL(env.BETTER_AUTH_URL).origin,
       })
