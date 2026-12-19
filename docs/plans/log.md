@@ -197,7 +197,13 @@ Found while using the apps. Each is fixed in a small PR between phases.
   - Library: rename, and delete for exercises no workout uses. Renaming to a name another exercise has asks to merge: its workouts move over and it's deleted (same tracking type only). Catalog exercises can't be renamed or deleted in the app, since the library adds catalog names back; change `exercise-mapping.ts` instead. Rules in `src/lib/gym/library-edits.ts`.
   - The chin-up's mapping key is now "Chin Up (Assisted)". After deploy, the library shows both; rename the old one to "Chin Up (Assisted)" and merge.
   - Claude registered with CIMD, so dynamic client registration is off (`/oauth2/register` answers 404). The flood guard moved from registering to authorize, where CIMD apps get their row; apps already registered aren't held up by it. The MCP Inspector needs dynamic registration, so testing with it locally needs a local-only change (docs/mcp.md).
-- Checked: 126 unit tests (9 new for the library rules), the auth surface check (94: the two new server functions refuse without a session), the MCP check (66: the note is required, saved, returned and replaced; no registration endpoint; flood refuses new apps but not known ones), and a one-off run of rename, merge, the refusals and delete against a local database.
+- After review (same PR):
+  - Renaming to a catalog name that isn't in the library yet needs the catalog's tracking type. The catalog fill-in would otherwise change the type under logged sets (the same side effect as in #34).
+  - A merge can be undone by hand: moved items keep the old exercise in `gym_session_item.merged_from_exercise_id` (latest merge only). The undo SQL is in `src/server/gym-library.db.ts`.
+  - "N workouts" counts workouts, not items (an exercise twice in one workout is 1).
+  - On update, the note's description asks what changed and why.
+  - CIMD is now the only way to register, so its fetch was checked: HTTPS only, every DNS answer must be public, connection pinned to those addresses, no redirects, 5 KB and 5 seconds max. Written up in docs/mcp.md.
+- Checked: 127 unit tests (10 new for the library rules), the auth surface check (94: the two new server functions refuse without a session), the MCP check (66: the note is required, saved, returned and replaced; no registration endpoint; flood refuses new apps but not known ones), and a one-off run against a throwaway database: rename, merge, the refusals, delete, the undo, and deleting a user after a merge.
 
 ### The coach couldn't plan an exercise that wasn't in the library (evolve, 19 Dec 2026)
 

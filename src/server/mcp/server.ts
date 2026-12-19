@@ -108,7 +108,7 @@ export function buildServer(userId: string) {
     {
       title: "Change a D-Terra workout draft",
       description:
-        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change, and the workout note again, updated for the new plan. Items take exerciseId or newExercise, as in gym_create_workout. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
+        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change, and the workout note again, saying what changed and why. Items take exerciseId or newExercise, as in gym_create_workout. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
       inputSchema: updateWorkoutInput,
       annotations: WRITE,
     },

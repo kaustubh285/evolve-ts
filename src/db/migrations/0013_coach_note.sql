@@ -1,1 +1,3 @@
-ALTER TABLE "gym_session" ADD COLUMN "coach_note" text;
+ALTER TABLE "gym_session" ADD COLUMN "coach_note" text;--> statement-breakpoint
+ALTER TABLE "gym_session_item" ADD COLUMN "merged_from_exercise_id" uuid;--> statement-breakpoint
+ALTER TABLE "gym_session_item" ADD CONSTRAINT "gym_session_item_merged_from_exercise_id_gym_exercise_id_fk" FOREIGN KEY ("merged_from_exercise_id") REFERENCES "public"."gym_exercise"("id") ON DELETE set null ON UPDATE no action;

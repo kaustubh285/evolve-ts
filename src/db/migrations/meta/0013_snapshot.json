@@ -1,5 +1,5 @@
 {
-  "id": "59380fe5-ebc4-4ada-9540-d20669dbd239",
+  "id": "9ee1a980-6eb8-4e27-9ba5-b35576872958",
   "prevId": "3a411e9d-22d6-432d-8fcc-a650d96ab014",
   "version": "7",
   "dialect": "postgresql",
@@ -1227,6 +1227,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "merged_from_exercise_id": {
+          "name": "merged_from_exercise_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1300,6 +1306,19 @@
           "tableTo": "gym_session_item",
           "columnsFrom": [
             "replaces_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "gym_session_item_merged_from_exercise_id_gym_exercise_id_fk": {
+          "name": "gym_session_item_merged_from_exercise_id_gym_exercise_id_fk",
+          "tableFrom": "gym_session_item",
+          "tableTo": "gym_exercise",
+          "columnsFrom": [
+            "merged_from_exercise_id"
           ],
           "columnsTo": [
             "id"

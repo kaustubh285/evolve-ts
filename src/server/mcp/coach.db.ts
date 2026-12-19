@@ -486,9 +486,9 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
 }
 
 /**
- * Replaces a draft's whole plan and its reasoning (and its title, if given). Only drafts that haven't
- * been started: once I start logging, the session is mine. Sending the same plan twice
- * leaves the same plan.
+ * Replaces a draft's whole plan and its reasoning (and its title, if given). Only
+ * drafts that haven't been started: once I start logging, the session is mine.
+ * Sending the same plan twice leaves the same plan.
  */
 export async function updateWorkout(userId: string, input: UpdateWorkoutInput) {
   return db.transaction(async (tx) => {

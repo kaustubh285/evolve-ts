@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { GymTrackingType } from "#/lib/zod-schemas/gym";
 import {
   deleteRefusal,
   type LibraryExercise,
@@ -13,8 +14,13 @@ const library: LibraryExercise[] = [
   { id: "plank", name: "Plank", trackingType: "time" },
   { id: "bench", name: "Bench Press (Barbell)", trackingType: "weight_reps" },
 ];
-const catalog = new Set(["chin up (assisted)", "bench press (barbell)"]);
-const inCatalog = (name: string) => catalog.has(name.toLowerCase());
+const catalog = new Map<string, GymTrackingType>([
+  ["chin up (assisted)", "weight_reps"],
+  ["bench press (barbell)", "weight_reps"],
+  ["push up", "reps"],
+  ["plank (weighted)", "weight_reps"],
+]);
+const inCatalog = (name: string) => catalog.get(name.toLowerCase()) ?? null;
 const rename = (id: string, name: string) =>
   planRename(library, id, name, inCatalog);
 
@@ -37,6 +43,17 @@ describe("planRename", () => {
     const plan = rename("typo", "chin up  (assisted)");
     assert.equal(plan.kind, "merge");
     assert.equal(plan.kind === "merge" && plan.into.id, "fixed");
+  });
+
+  it("renames to a catalog name not in the library only with its tracking type", () => {
+    // The library's catalog fill-in would set the catalog's type under logged sets.
+    assert.deepEqual(rename("pushup", "Push Up"), {
+      kind: "rename",
+      name: "Push Up",
+    });
+    const plan = rename("plank", "Plank (Weighted)");
+    assert.equal(plan.kind, "refused");
+    assert.match(plan.kind === "refused" ? plan.message : "", /catalog/);
   });
 
   it("refuses a merge across tracking types", () => {

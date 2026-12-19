@@ -155,7 +155,7 @@ function ExerciseDetail({
   );
 }
 
-type Merge = { into: { id: string; name: string }; uses: number };
+type Merge = { into: { id: string; name: string }; workouts: number };
 
 /** Rename (or merge, when the name is taken) and delete. Not for catalog exercises. */
 function ExerciseEdits({
@@ -270,9 +270,9 @@ function ExerciseEdits({
           <Stack gap="xs">
             <Text size="sm">
               "{merge.into.name}" is already in the library. Merge "
-              {exercise.name}" into it? Its {merge.uses} workout
-              {merge.uses === 1 ? "" : "s"} move to "{merge.into.name}", and "
-              {exercise.name}" is removed.
+              {exercise.name}" into it? Its {merge.workouts} workout
+              {merge.workouts === 1 ? "" : "s"} move to "{merge.into.name}", and
+              "{exercise.name}" is removed.
             </Text>
             <Group gap="xs">
               <Button

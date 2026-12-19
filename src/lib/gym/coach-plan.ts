@@ -132,7 +132,9 @@ export const updateWorkoutInput = z.object({
   /** A new title, or null to remove it. Left out: unchanged. */
   title: title.nullable().optional(),
   /** The reasoning for the new plan: it replaces the old one, like the items. */
-  note: workoutNote,
+  note: workoutNote.describe(
+    "The reasoning for the plan as it now stands, replacing the earlier note: say what changed and why (e.g. 'Swapped the leg press for goblet squats: the machine is busy on Tuesdays'), and keep the parts of the earlier reasoning that still hold. Shown at the top of the draft.",
+  ),
   /** The whole new plan: it replaces the draft's exercises and sets. */
   items,
 });

@@ -153,6 +153,11 @@ export const gymSessionItem = pgTable(
     }),
     skipReason: text(),
     coachNote: text(),
+    // Set when a library merge moved this item off another exercise (that one is
+    // soft-deleted): the way back from a wrong merge. The latest merge only.
+    mergedFromExerciseId: uuid().references(() => gymExercise.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     index("gym_session_item_session_idx").on(t.sessionId, t.position),
