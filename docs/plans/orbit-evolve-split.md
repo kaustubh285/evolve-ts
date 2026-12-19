@@ -60,6 +60,8 @@ Names are **UI only**. Database tables, code folders and API routes keep their f
 | **D-Luna**  | Quests: tasks and reminders                                             | `quest_`       | the moon controls the tides |
 | **Nova**    | Future in-app assistant                                                 | n/a (future)   |                             |
 
+On hold since Dec 19, 2026 (quests stay in Orbit for now): **D-Luna**, and D-Sol's "Days left for" countdowns (S2). Both stay in Orbit until L1 comes back.
+
 Evolve's existing natural-language assistant stays as it is for now. It becomes Nova when that work starts (future scope).
 
 ## Tracker
@@ -120,15 +122,15 @@ Bugs found while using the apps go in a "Bugs" section at the bottom of [log.md]
 ## Why
 
 - Evolve was used daily for 20+ days, then a busy week happened. Each missed day made coming back harder.
-- Orbit quests stopped being used. Putting things straight into the calendar worked.
+- Orbit quests stopped being used. Putting things straight into the calendar worked. (On hold: since Dec 19, 2026 quests stay in Orbit for now, and get Orbit's own fixes in O6.)
 - The gym plan keeps changing (illness, absence, busy equipment) and nothing checks that it's being followed. Today the next workout is rebuilt by hand as a Strong template.
-- Goal: **Orbit** becomes a standalone bookmarking app (links and notes). **Evolve** becomes one app with three modules (D-Sol, D-Terra, D-Luna) that work together.
+- Goal: **Orbit** becomes a standalone bookmarking app (links and notes). **Evolve** becomes one app with three modules (D-Sol, D-Terra, D-Luna) that work together. (On hold for D-Luna and the countdowns: quests stay in Orbit for now. Until then, Orbit keeps its saves and its quests.)
 
 ## Shape
 
-**Orbit owns saved content. Evolve owns my days and my health.**
+**Orbit owns saved content. Evolve owns my days and my health.** (On hold: quests stay in Orbit for now, so Orbit also keeps quests, countdowns and reminders until L1 comes back.)
 
-Evolve is a modular monolith. Each module has its own folder, table prefix (`checkin_`, `gym_`, `quest_`) and a small interface for the others. Any module could be lifted into its own app later without untangling.
+Evolve is a modular monolith. Each module has its own folder, table prefix (`checkin_`, `gym_`, and `quest_` once D-Luna comes back; on hold: quests stay in Orbit for now) and a small interface for the others. Any module could be lifted into its own app later without untangling.
 
 Evolve will not be open-sourced. The repo may be public, with no licence (all rights reserved). Evolve becomes publicly reachable (no longer Tailscale-only) in T3.
 
