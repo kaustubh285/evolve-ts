@@ -1,15 +1,16 @@
-import { Alert, Button, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, Stack, Text, Title } from "@mantine/core";
 import {
   createFileRoute,
   linkOptions,
   notFound,
   useNavigate,
 } from "@tanstack/react-router";
-import { Play, Plus, Repeat } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Plus, Repeat } from "lucide-react";
 import { useState } from "react";
 import { SessionCompact } from "#/components/gym/session-compact";
+import { LinkActionIcon, LinkButton } from "#/components/links";
 import { PageWrapper } from "#/components/page-wrapper";
-import { formatIso, todayIso } from "#/lib/dates";
+import { addDays, formatIso, todayIso } from "#/lib/dates";
 import { isoDate } from "#/lib/zod-schemas/common";
 import { getGymDay, startSession } from "#/server/gym.functions";
 
@@ -65,6 +66,7 @@ function RouteComponent() {
         { label: "D-Terra", link: linkOptions({ to: "/gym/history" }) },
         { label: formatIso(date) },
       ]}
+      actions={<DayArrows date={date} today={today} />}
     >
       <Stack gap="md">
         {error && (
@@ -130,5 +132,44 @@ function RouteComponent() {
         )}
       </Stack>
     </PageWrapper>
+  );
+}
+
+/** Previous and next day, and back to today from any other day. */
+function DayArrows({ date, today }: { date: string; today: string }) {
+  return (
+    <Group gap={4} wrap="nowrap" mt="md">
+      <LinkActionIcon
+        to="/gym/$date"
+        params={{ date: addDays(date, -1) }}
+        variant="subtle"
+        color="gray"
+        size="lg"
+        aria-label="Previous day"
+      >
+        <ChevronLeft size={20} />
+      </LinkActionIcon>
+      {date !== today && (
+        <LinkButton
+          to="/gym/$date"
+          params={{ date: today }}
+          variant="subtle"
+          color="gray"
+          size="compact-sm"
+        >
+          Today
+        </LinkButton>
+      )}
+      <LinkActionIcon
+        to="/gym/$date"
+        params={{ date: addDays(date, 1) }}
+        variant="subtle"
+        color="gray"
+        size="lg"
+        aria-label="Next day"
+      >
+        <ChevronRight size={20} />
+      </LinkActionIcon>
+    </Group>
   );
 }
