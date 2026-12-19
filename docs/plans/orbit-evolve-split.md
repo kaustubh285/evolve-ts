@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 and T5 done; T4 and cardio trends deferred; R1 next).
+Status: **final, in progress**. Last updated: Dec 19, 2026 (T3 and T5 done; T4 and cardio trends deferred; R1 next, now a JSON export instead of an MCP tool).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -12,7 +12,7 @@ For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 and T
 
 Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. Cardio trends (once part of T5) are deferred too: not enough cardio logged yet.
 
-T5 finished on 19 Dec 2026 (skip reasons only, PR #42): after "Finish workout", D-Terra asks why each skipped exercise was skipped, and anything not answered is marked carry over. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026). Next is R1 (reports via MCP), which has no detailed plan yet.
+T5 finished on 19 Dec 2026 (skip reasons only, merged PR #42): after "Finish workout", D-Terra asks why each skipped exercise was skipped, and anything not answered is marked carry over. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026). Next is R1. On Dec 19, 2026 it changed from an MCP tool to a manual JSON export with a start and end date (why: see the R1 section). It has no detailed plan yet.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -68,8 +68,8 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
-| T5. D-Terra post-workout skip reasons                | evolve               | done, PR #42        |
-| R1. Evolve reports via MCP                           | evolve               | not started         |
+| T5. D-Terra post-workout skip reasons                | evolve               | done, merged PR #42 |
+| R1. Evolve report export (JSON)                      | evolve               | not started         |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
 | M1. Switchover + parallel run                        | evolve + orbit       | not started         |
@@ -86,7 +86,7 @@ Ordering:
 - D-Terra (T) comes before D-Luna (L): the gym is used daily, and the calendar is covering quests for now.
 - Orbit's track (O1, O2, O2b, M2, O3, O4) runs alongside Evolve's. M2 waits for M1 and O2b. O4 waits for O3 (it needs better-auth for MCP sign-in).
 - Since 19 Dec 2026: Evolve first until it's stable (T5, R1, L1, S2; T4 deferred), then O4. M1, M2 and C1 stay where they are, since they span both apps.
-- R1 needs T3's MCP server. It can happen any time after T3.
+- R1 doesn't depend on another phase: since Dec 19, 2026 it's an export in Evolve, not an MCP tool.
 - L2 is low priority and can wait until everything else is done.
 
 Next steps, in order:
@@ -97,7 +97,7 @@ Next steps, in order:
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
 6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
-7. ~~T5~~ done 19 Dec 2026, PR #42 (skip reasons only; cardio trends deferred)
+7. ~~T5~~ done 19 Dec 2026, merged PR #42 (skip reasons only; cardio trends deferred)
 8. R1
 9. L1
 10. S2
@@ -124,7 +124,7 @@ Evolve is a modular monolith. Each module has its own folder, table prefix (`che
 
 Evolve will not be open-sourced. The repo may be public, with no licence (all rights reserved). Evolve becomes publicly reachable (no longer Tailscale-only) in T3.
 
-Both apps get an MCP server, added to Claude as custom connectors: Evolve's reads and writes (D-Terra coach, reports), Orbit's is read-only.
+Both apps get an MCP server, added to Claude as custom connectors: Evolve's reads and writes (D-Terra coach), Orbit's is read-only. Evolve's reports are a manual JSON export instead (R1), shared with Claude by hand.
 
 ## Ownership map
 
@@ -334,20 +334,25 @@ Scoped down on 19 Dec 2026 to skip reasons only. One PR, about 3 hours.
 
 **Done when:** skipped exercises always end up with a reason or an explicit carry-over.
 
-Status: done (19 Dec 2026), PR #42. The review is its own page (`/gym/session/$id/review`). "Done" marks anything left unpicked carry over, so there's no dead end. The reason shows on the logger's skipped card and in the session summaries (day page, history, D-Sol). Changing a reason later means un-skip, skip and finish again. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026).
+Status: done (19 Dec 2026), merged PR #42. The review is its own page (`/gym/session/$id/review`). "Done" marks anything left unpicked carry over, so there's no dead end. The reason shows on the logger's skipped card and in the session summaries (day page, history, D-Sol). Changing a reason later means un-skip, skip and finish again. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026).
 
 Already covered, nothing to build: cardio targets are last time's numbers with no auto-progression ("Repeat" copies them), and new exercises get their details from the exercise-details Action (PR #35).
 
 Deferred (19 Dec 2026, not enough cardio logged yet): a cardio trend view per machine (distance, time and pace over recent sessions; pace per 500 m for rowing, per km otherwise). It would add a chart package (`@mantine/charts` was the suggestion).
 
-### R1: Evolve reports via MCP (evolve, after T3)
+### R1: Evolve report export, JSON (evolve)
 
-- Add read-only report tools to the same MCP server: `get_report(range, sections)` with sections like sleep, food, workouts.
-- Return aggregates and summaries, not raw rows, to keep what reaches Claude small.
-- Health events and medication stay in their own section, opt-in per call, so they can be switched off on their own.
-- The report APIs are built so Nova can reuse them later.
+Changed on Dec 19, 2026: a manual export, not an MCP tool. Why: a report only needs to reach Claude now and then. With an export, I build it myself for the dates I pick and share it in a Claude chat when it's needed, instead of Claude pulling reports through the connector. The MCP server stays the D-Terra coach only. (Was: `get_report(range, sections)` on the MCP server.)
 
-**Done when:** I can ask Claude "how did my sleep and training look this month?" and get an answer from Evolve's data.
+- An export option in Evolve: pick a **start date** and an **end date**, get the report as a JSON file to attach or paste into a Claude chat.
+- Sections like sleep, food, workouts.
+- Aggregates and summaries, not raw rows, so the file stays small.
+- Health events and medication stay in their own section, left out unless I choose to include them, so they can be switched off on their own.
+- No report tool on the MCP server.
+- The report is built by plain server code, apart from the export screen, so Nova can reuse it later.
+- To decide in the detailed plan: where the export lives in the app, the sections and what each one sums up, and the longest date range allowed.
+
+**Done when:** I can export a JSON report for a date range, share it in a Claude chat, and get an answer to "how did my sleep and training look this month?" from it.
 
 ### L1: D-Luna quests in Evolve (evolve)
 
@@ -448,7 +453,7 @@ Hiding saves from the MCP:
 
 ## Open questions
 
-None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push, notes become a save type in Orbit (O2), quests are de-linked from lists, voice quest creation moves to Evolve at low priority (L2), remembrals are removed for now, "Days left for" moves to D-Sol (S2), quests, countdowns and remembrals are not migrated (Evolve starts empty, M1), Orbit gets a read-only MCP with per-save and per-list hiding (O4).
+None blocking. Decided on 16 Dec 2026: Evolve goes public (T3), no calendar push, notes become a save type in Orbit (O2), quests are de-linked from lists, voice quest creation moves to Evolve at low priority (L2), remembrals are removed for now, "Days left for" moves to D-Sol (S2), quests, countdowns and remembrals are not migrated (Evolve starts empty, M1), Orbit gets a read-only MCP with per-save and per-list hiding (O4). Decided on Dec 19, 2026: Evolve's reports are a manual JSON export with a start and end date, not an MCP tool (R1).
 
 ## How to run this with Claude Code
 

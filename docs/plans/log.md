@@ -187,7 +187,7 @@ Status: done. Merged PR #33, live 19 Dec 2026. T3 was marked done the same day: 
 
 ## T5: D-Terra skip reasons (evolve, 19 Dec 2026)
 
-Status: done, PR #42.
+Status: done, merged PR #42.
 
 - **Flow.** `submitSession` now also returns `needsReason`: the skipped items with no reason, worked out after submit resolves the statuses, so finishing with no checked sets counts too. If there are any, the logger opens `/gym/session/$id/review` instead of the day page. The review route's loader re-checks and sends you to the day page when nothing is left to ask, so a stale link or a reload can't show an empty review.
 - **Its own page, not nested in the logger.** The file is `session/$id_.review.tsx`: the trailing underscore keeps it out of the logger's route, which has no `<Outlet>`.
