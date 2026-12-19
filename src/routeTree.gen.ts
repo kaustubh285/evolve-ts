@@ -28,6 +28,7 @@ import { Route as AuthedHealthDateRouteImport } from './routes/_authed/health/$d
 import { Route as AuthedWorkoutIndexRouteImport } from './routes/_authed/workout/index'
 import { Route as AuthedWorkoutDateRouteImport } from './routes/_authed/workout/$date'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiGymMissingDetailsRouteImport } from './routes/api/gym/missing-details'
 import { Route as AuthedGymSessionIdRouteImport } from './routes/_authed/gym/session/$id'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -124,6 +125,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGymMissingDetailsRoute = ApiGymMissingDetailsRouteImport.update({
+  id: '/api/gym/missing-details',
+  path: '/api/gym/missing-details',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedGymSessionIdRoute = AuthedGymSessionIdRouteImport.update({
   id: '/gym/session/$id',
   path: '/gym/session/$id',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/gym/missing-details': typeof ApiGymMissingDetailsRoute
   '/check-in/': typeof AuthedCheckInIndexRoute
   '/expense/': typeof AuthedExpenseIndexRoute
   '/gym/': typeof AuthedGymIndexRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/health/$date': typeof AuthedHealthDateRoute
   '/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/gym/missing-details': typeof ApiGymMissingDetailsRoute
   '/check-in': typeof AuthedCheckInIndexRoute
   '/expense': typeof AuthedExpenseIndexRoute
   '/gym': typeof AuthedGymIndexRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_authed/health/$date': typeof AuthedHealthDateRoute
   '/_authed/workout/$date': typeof AuthedWorkoutDateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/gym/missing-details': typeof ApiGymMissingDetailsRoute
   '/_authed/check-in/': typeof AuthedCheckInIndexRoute
   '/_authed/expense/': typeof AuthedExpenseIndexRoute
   '/_authed/gym/': typeof AuthedGymIndexRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
+    | '/api/gym/missing-details'
     | '/check-in/'
     | '/expense/'
     | '/gym/'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/health/$date'
     | '/workout/$date'
     | '/api/auth/$'
+    | '/api/gym/missing-details'
     | '/check-in'
     | '/expense'
     | '/gym'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_authed/health/$date'
     | '/_authed/workout/$date'
     | '/api/auth/$'
+    | '/api/gym/missing-details'
     | '/_authed/check-in/'
     | '/_authed/expense/'
     | '/_authed/gym/'
@@ -269,6 +281,7 @@ export interface RootRouteChildren {
   ApiMcpRoute: typeof ApiMcpRoute
   OauthConsentRoute: typeof OauthConsentRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiGymMissingDetailsRoute: typeof ApiGymMissingDetailsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -406,6 +419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gym/missing-details': {
+      id: '/api/gym/missing-details'
+      path: '/api/gym/missing-details'
+      fullPath: '/api/gym/missing-details'
+      preLoaderRoute: typeof ApiGymMissingDetailsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed/gym/session/$id': {
       id: '/_authed/gym/session/$id'
       path: '/gym/session/$id'
@@ -460,6 +480,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpRoute: ApiMcpRoute,
   OauthConsentRoute: OauthConsentRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiGymMissingDetailsRoute: ApiGymMissingDetailsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

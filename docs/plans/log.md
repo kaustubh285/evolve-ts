@@ -168,6 +168,16 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 - **After review** (same PR): registering deletes apps never approved after a day and pauses at 200 unapproved a day (alert); the consent page leads with the redirect address, since names can be faked; a reused idempotency key with a different plan is refused (`gym_session.idempotency_fingerprint`, migration 0012); `title: null` removes a draft's title; history is capped at 90 days and the newest 60 sessions (`truncated`); health event notes and medication only with `includeHealthNotes`.
 - Checked: lint, typecheck (TypeScript 7 after merging main), 95 unit tests, the auth surface check (88) and the new MCP check (51) against a local production build on a throwaway database.
 
+## Chore: exercise-details Action (evolve, 19 Dec 2026)
+
+- Why: since the coach can add exercises (bug fix "The coach couldn't plan an exercise that wasn't in the library"), new ones arrive with no instructions or images. Doing the mapping by hand in Claude Code each time was the alternative.
+- What: a daily workflow asks Evolve for exercises with no details, has Claude pick a free-exercise-db match from a shortlist (or write a few lines), builds the catalog, runs the checks and opens one PR. Details and setup in [docs/exercise-details.md](../exercise-details.md).
+- Auth: a GitHub OIDC token, checked against GitHub's keys and pinned to the repo, the workflow file, `main` and the schedule or manual run. No shared secret to leak or rotate. The endpoint is off (404) unless `EXERCISE_DETAILS_REPOSITORY` is set, and returns only names and tracking types.
+- Claude Opus 5.5 at low effort with server-side fallbacks; picks are checked against the shortlist before anything is written.
+- After review (same PR): the token must also carry the repo's numeric id (`EXERCISE_DETAILS_REPOSITORY_ID`); free-exercise-db is pinned to a commit for both scripts (rebuilding the catalog from it changed nothing); a different window of 20 names each day, so failing names can't crowd out new ones; all text in the PR is escaped, and it shows the instruction text too. Exercise names becoming public (mapping, PR, log) was accepted: the repo is going private.
+- Not covered: the endpoint's success path end to end (it needs a real GitHub token). The token rules have unit tests; the first manual run after setup is the real test.
+- Checked: 110 unit tests (15 new: token rules, names, ranking, picks, the mapping edit, the daily window, escaping), the auth surface check (92, 4 new for the endpoint), the MCP check (51). The shortlist was checked against the real free-exercise-db (887 entries): the right match was in the top 5 for all nine sample names.
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.
