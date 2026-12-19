@@ -15,6 +15,10 @@ import { db } from "#/db";
 import env from "#/env";
 import { sendSecurityAlert } from "#/lib/security-alerts";
 import { lockedUntil, recordFailure, recordSuccess } from "#/lib/sign-in-guard";
+import {
+  pruneUnapprovedClients,
+  recentUnapprovedClients,
+} from "#/server/mcp/connections.db";
 
 /** "kaustubh@gmail.com" → "k***h@gmail.com" — enough to spot a mismatch in logs. */
 function maskEmail(email: string) {
@@ -43,6 +47,41 @@ export const MCP_RESOURCE = new URL("/api/mcp", env.BETTER_AUTH_URL).href;
 
 /** OAuth scopes. `gym` reads D-Terra and writes draft workouts. */
 export const MCP_SCOPES = ["gym", "offline_access"] as const;
+
+/** Unapproved app registrations allowed per day before registration pauses. */
+const MAX_UNAPPROVED_PER_DAY = 200;
+let lastPrune = 0;
+let lastFloodAlert = 0;
+
+/**
+ * Deletes apps that registered over a day ago and were never approved, at most every
+ * 10 minutes. Runs before registrations and authorize requests (where CIMD apps get
+ * their row). Approved apps are never touched.
+ */
+async function pruneRegistrations() {
+  const now = Date.now();
+  if (now - lastPrune < 10 * 60_000) return;
+  lastPrune = now;
+  await pruneUnapprovedClients();
+}
+
+/** Registration is open: refuse new ones while a flood of unapproved ones is waiting. */
+async function guardRegistration() {
+  await pruneRegistrations();
+  const now = Date.now();
+  if ((await recentUnapprovedClients()) < MAX_UNAPPROVED_PER_DAY) return;
+  if (now - lastFloodAlert > 60 * 60_000) {
+    lastFloodAlert = now;
+    sendSecurityAlert(
+      "App registration paused",
+      `${MAX_UNAPPROVED_PER_DAY}+ apps registered in the last day without being approved. New registrations are refused until they age out (a day).`,
+      "high",
+    );
+  }
+  throw new APIError("TOO_MANY_REQUESTS", {
+    message: "Registration is paused. Try again later.",
+  });
+}
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -100,6 +139,8 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/oauth2/register") return guardRegistration();
+      if (ctx.path === "/oauth2/authorize") return pruneRegistrations();
       if (ctx.path !== "/sign-in/email") return;
       if (lockedUntil(String(ctx.body?.email ?? ""))) {
         throw new APIError("TOO_MANY_REQUESTS", {

@@ -1,0 +1,1 @@
+ALTER TABLE "gym_session" ADD COLUMN "idempotency_fingerprint" text;

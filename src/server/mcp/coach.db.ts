@@ -23,6 +23,8 @@ import {
   checkDraftDate,
   checkPlan,
   checkRange,
+  MAX_HISTORY_SESSIONS,
+  planFingerprint,
   type UpdateWorkoutInput,
 } from "#/lib/gym/coach-plan";
 import type { GymTrackingType } from "#/lib/zod-schemas/gym";
@@ -60,8 +62,7 @@ export async function workoutHistory(
   const bad = checkRange(input.from, input.to);
   if (bad) throw new CoachInputError(bad);
   const only = input.exerciseIds ? new Set(input.exerciseIds) : null;
-  const sessions = await sessionsOn(userId, input, { drafts: true });
-  return sessions
+  const all = (await sessionsOn(userId, input, { drafts: true }))
     .map((s) => ({
       sessionId: s.id,
       date: s.date,
@@ -100,16 +101,30 @@ export async function workoutHistory(
         })),
     }))
     .filter((s) => !only || s.items.length > 0);
+  // Too many for one answer: keep the newest, and say so.
+  const truncated = all.length > MAX_HISTORY_SESSIONS;
+  return {
+    sessions: truncated ? all.slice(-MAX_HISTORY_SESSIONS) : all,
+    truncated,
+    ...(truncated
+      ? {
+          note: `Only the newest ${MAX_HISTORY_SESSIONS} of ${all.length} sessions. Ask for a shorter range for older ones.`,
+        }
+      : {}),
+  };
 }
 
 /**
  * What a coach needs before planning today: how long since the last workout, recent
  * sleep, drafts already waiting, and (separately, so it can be left out) health events
- * from today and yesterday.
+ * from today and yesterday. Their free-text notes and medication names only when asked.
  */
 export async function recentContext(
   userId: string,
-  { includeHealthEvents }: { includeHealthEvents: boolean },
+  {
+    includeHealthEvents,
+    includeHealthNotes,
+  }: { includeHealthEvents: boolean; includeHealthNotes: boolean },
 ) {
   const day = today();
   const [last] = await db
@@ -161,7 +176,7 @@ export async function recentContext(
     )
     .orderBy(gymSession.date);
 
-  const health = includeHealthEvents
+  const events = includeHealthEvents
     ? await db
         .select({
           date: healthEvent.date,
@@ -183,6 +198,9 @@ export async function recentContext(
         )
         .orderBy(healthEvent.date)
     : null;
+  const health = events?.map(({ medication, notes, ...event }) =>
+    includeHealthNotes ? { ...event, medication, notes } : event,
+  );
 
   const daysSince = last
     ? Math.round(
@@ -209,7 +227,7 @@ export async function recentContext(
     })),
     draftsWaiting: drafts,
     // null when left out on purpose, [] when there were none.
-    healthEvents: health,
+    healthEvents: health ?? null,
   };
 }
 
@@ -286,17 +304,22 @@ async function summary(tx: Tx, userId: string, sessionId: string) {
 
 async function byIdempotencyKey(tx: Tx, userId: string, key: string) {
   const [row] = await tx
-    .select({ id: gymSession.id })
+    .select({
+      id: gymSession.id,
+      fingerprint: gymSession.idempotencyFingerprint,
+    })
     .from(gymSession)
     .where(
       and(eq(gymSession.userId, userId), eq(gymSession.idempotencyKey, key)),
     );
-  return row?.id ?? null;
+  return row ?? null;
 }
 
 /**
- * Writes a coach draft for a day. The same idempotency key returns the first call's
- * session (even if it was changed or deleted since: a retry never makes a second one).
+ * Writes a coach draft for a day. The same idempotency key with the same plan returns
+ * the first call's session (even if it was changed since: a retry never makes a second
+ * one). The same key with a different plan is refused, so Claude never thinks a new
+ * plan was saved when it wasn't.
  * One coach draft per day: if there is one, Claude is told to update it instead.
  */
 export async function createWorkout(userId: string, input: CreateWorkoutInput) {
@@ -307,14 +330,19 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
       sql`select pg_advisory_xact_lock(hashtext(${`gym-coach:${userId}`}))`,
     );
 
+    const fingerprint = planFingerprint(input);
     const earlier = await byIdempotencyKey(tx, userId, input.idempotencyKey);
     if (earlier) {
-      const s = await loadSession(tx, userId, earlier);
+      if (earlier.fingerprint !== fingerprint)
+        throw new CoachInputError(
+          `This idempotency key was already used for a different plan (session ${earlier.id}), so nothing was saved. Use a new key for a new plan, or gym_update_workout to change that one.`,
+        );
+      const s = await loadSession(tx, userId, earlier.id);
       if (!s)
         throw new CoachInputError(
-          `This idempotency key already made session ${earlier}, which has since been deleted. Use a new key to make another.`,
+          `This idempotency key already made session ${earlier.id}, which has since been deleted. Use a new key to make another.`,
         );
-      return { created: false, ...(await summary(tx, userId, earlier)) };
+      return { created: false, ...(await summary(tx, userId, earlier.id)) };
     }
 
     const badDate = checkDraftDate(input.date, today());
@@ -349,6 +377,7 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
       source: "coach",
       title: input.title ?? null,
       idempotencyKey: input.idempotencyKey,
+      idempotencyFingerprint: fingerprint,
     });
     await writePlan(tx, id, input.items);
     return { created: true, ...(await summary(tx, userId, id)) };

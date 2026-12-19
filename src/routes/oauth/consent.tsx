@@ -77,15 +77,30 @@ function ConsentPage() {
             </Alert>
           ) : (
             <Stack gap="md">
+              {/* The name is whatever the app registered with, so anyone can call
+                  themselves "Claude". Where the code goes is the part that can't be
+                  faked: that's the headline. */}
               <div>
                 <Title order={2} size="h3">
-                  Connect {client.name}?
+                  Connect an app that sends you back to{" "}
+                  {client.redirectHosts.map((h, i) => (
+                    <span key={h}>
+                      {i > 0 && ", "}
+                      <Code fz="inherit">{h}</Code>
+                    </span>
+                  ))}
+                  ?
                 </Title>
-                {client.host && (
-                  <Text size="sm" c="dimmed">
-                    From <Code>{client.host}</Code>
-                  </Text>
-                )}
+                <Text size="sm" c="dimmed">
+                  It calls itself "{client.name}"
+                  {client.host && (
+                    <>
+                      {" "}
+                      and registered from <Code>{client.host}</Code>
+                    </>
+                  )}
+                  . Names can be made up: check the address above.
+                </Text>
               </div>
               <Text size="sm">It's asking to:</Text>
               <List size="sm" spacing="xs">
@@ -93,16 +108,10 @@ function ConsentPage() {
                   <List.Item key={s}>{SCOPE_TEXT[s] ?? s}</List.Item>
                 ))}
               </List>
-              <Text size="sm" c="dimmed">
-                Approving sends you back to{" "}
-                {client.redirectHosts.map((h, i) => (
-                  <span key={h}>
-                    {i > 0 && ", "}
-                    <Code>{h}</Code>
-                  </span>
-                ))}
-                . Only approve if you started this from that app just now.
-              </Text>
+              <Alert color="yellow" variant="light" p="xs">
+                Only approve if you started this from that app just now. If you
+                didn't, press Deny.
+              </Alert>
               {error && (
                 <Alert color="red" variant="light" p="xs">
                   {error}

@@ -89,6 +89,32 @@ await db.query(
   [otherSession, other.id],
 );
 
+// Registrations from two days ago: one never approved (cleaned up by the next
+// registration), one approved (kept).
+async function makeClient(clientId: string, createdAt: string) {
+  await db.query(
+    `insert into oauth_client (id, client_id, redirect_uris, created_at) values ($1, $2, $3, $4)`,
+    [randomUUID(), clientId, ["http://127.0.0.1:9/cb"], createdAt],
+  );
+}
+const staleUnapproved = `stale-unapproved-${run}`;
+const staleApproved = `stale-approved-${run}`;
+const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
+await makeClient(staleUnapproved, twoDaysAgo);
+await makeClient(staleApproved, twoDaysAgo);
+await db.query(
+  `insert into oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
+   values ($1, $2, $3, '{gym}', now(), now())`,
+  [randomUUID(), staleApproved, other.id],
+);
+
+// A health event today with free text, to check what reaches Claude.
+await db.query(
+  `insert into health_event (id, user_id, date, type, severity, medication, notes)
+   values ($1, $2, $3, 'migraine', 6, 'secret-medication', 'secret-note')`,
+  [randomUUID(), me.id, new Date().toISOString().slice(0, 10)],
+);
+
 // ── Small helpers ────────────────────────────────────────────────────────────
 
 /** RFC 6238 TOTP (SHA-1, 6 digits, 30 s), as authenticator apps make them. */
@@ -249,6 +275,16 @@ const reg = await post("/api/auth/oauth2/register", {
 });
 const clientId = String(reg.json.client_id ?? "");
 check(reg.status === 200 || reg.status === 201, "dynamic registration", reg);
+const { rows: clientRows } = await db.query(
+  `select client_id from oauth_client where client_id = any($1)`,
+  [[staleUnapproved, staleApproved]],
+);
+const left = clientRows.map((r) => r.client_id);
+check(
+  !left.includes(staleUnapproved) && left.includes(staleApproved),
+  "registering removes day-old unapproved apps, keeps approved ones",
+  left,
+);
 
 const verifier = randomBytes(32).toString("base64url");
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -466,6 +502,15 @@ check(
   "the same idempotency key returns the same session",
   retry.text,
 );
+const changedPlan = await call("gym_create_workout", {
+  ...plan,
+  title: "Something else",
+});
+check(
+  changedPlan.isError && changedPlan.text.includes("different plan"),
+  "the same key with a different plan is refused, not silently ignored",
+  changedPlan.text,
+);
 const second = await call("gym_create_workout", {
   ...plan,
   idempotencyKey: `check-${run}-2`,
@@ -521,8 +566,13 @@ check(
   "another user's session can't be changed",
   theirSession.text,
 );
+// Their session is in this range too (dated today), so "not theirs" means something.
+await db.query(`update gym_session set date = $1 where id = $2`, [
+  today,
+  otherSession,
+]);
 const history = await call("gym_get_workout_history", {
-  from: "2026-01-01",
+  from: new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10),
   to: today,
 });
 check(
@@ -542,6 +592,21 @@ check(
   updated.text,
 );
 
+const noTitle = await call("gym_update_workout", {
+  sessionId,
+  title: null,
+  items: [{ exerciseId: me.curl, sets: [{ reps: 12 }] }],
+});
+const { rows: titleRows } = await db.query(
+  `select title from gym_session where id = $1`,
+  [sessionId],
+);
+check(
+  !noTitle.isError && titleRows[0]?.title === null,
+  "update with title null removes the title",
+  noTitle.text,
+);
+
 const context = await call("gym_get_recent_context", {
   includeHealthEvents: false,
 });
@@ -550,6 +615,67 @@ check(
   "recent context, health events left out on request",
   context.text,
 );
+const withEvents = await call("gym_get_recent_context", {});
+check(
+  withEvents.text.includes("migraine") &&
+    !withEvents.text.includes("secret-note") &&
+    !withEvents.text.includes("secret-medication"),
+  "health events by default, without their notes and medication",
+  withEvents.text,
+);
+const withNotes = await call("gym_get_recent_context", {
+  includeHealthNotes: true,
+});
+check(
+  withNotes.text.includes("secret-note") &&
+    withNotes.text.includes("secret-medication"),
+  "notes and medication only when asked for",
+  withNotes.text,
+);
+
+// History is capped: 61 more finished sessions in range, only the newest 60 come back.
+for (let i = 1; i <= 61; i++) {
+  const date = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+  await db.query(
+    `insert into gym_session (id, user_id, date, status, source) values ($1, $2, $3, 'submitted', 'manual')`,
+    [randomUUID(), me.id, date],
+  );
+}
+const ninetyDaysAgo = new Date(Date.now() - 89 * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
+const capped = await call("gym_get_workout_history", {
+  from: ninetyDaysAgo,
+  to: today,
+});
+const cappedSessions = (capped.json?.sessions as { date: string }[]) ?? [];
+check(
+  capped.json?.truncated === true &&
+    cappedSessions.length === 60 &&
+    cappedSessions.at(-1)?.date === today,
+  "history keeps the newest 60 sessions and says it was cut",
+  { truncated: capped.json?.truncated, n: cappedSessions.length },
+);
+const tooLong = await call("gym_get_workout_history", {
+  from: "2026-01-01",
+  to: "2026-12-31",
+});
+check(
+  tooLong.isError && tooLong.text.includes("90"),
+  "history ranges over 90 days are refused",
+  tooLong.text,
+);
+
+// A flood of unapproved registrations pauses registration.
+const flood = Array.from({ length: 200 }, (_, i) => `flood-${run}-${i}`);
+for (const id of flood) await makeClient(id, new Date().toISOString());
+const paused = await post("/api/auth/oauth2/register", {
+  client_name: "flood",
+  redirect_uris: [REDIRECT],
+  token_endpoint_auth_method: "none",
+});
+check(paused.status === 429, "registration pauses during a flood", paused);
+await db.query(`delete from oauth_client where client_id = any($1)`, [flood]);
 
 await db.query(`update gym_session set started_at = now() where id = $1`, [
   sessionId,

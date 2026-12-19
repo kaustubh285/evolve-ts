@@ -1,7 +1,7 @@
 // Apps connected to Evolve through OAuth (T3b: Claude). "Connected" = I approved it on
 // the consent page and haven't disconnected it on the account page since.
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, notExists, sql } from "drizzle-orm";
 import { db } from "#/db";
 import {
   oauthAccessToken,
@@ -61,4 +61,44 @@ export async function disconnect(userId: string, clientId: string) {
     await tx.delete(oauthRefreshToken).where(mine(oauthRefreshToken));
     await tx.delete(oauthConsent).where(mine(oauthConsent));
   });
+}
+
+// ── Registrations nobody approved ────────────────────────────────────────────
+// Registration is open (any app can register, see src/lib/auth.ts), so rows from apps
+// that never got approved are removed after a day, and a flood is refused.
+
+/** An app that registered but was never approved, and holds no tokens. */
+const unapproved = and(
+  notExists(
+    db
+      .select({ one: sql`1` })
+      .from(oauthConsent)
+      .where(eq(oauthConsent.clientId, oauthClient.clientId)),
+  ),
+  notExists(
+    db
+      .select({ one: sql`1` })
+      .from(oauthRefreshToken)
+      .where(eq(oauthRefreshToken.clientId, oauthClient.clientId)),
+  ),
+);
+
+/** Deletes apps registered more than a day ago that were never approved. */
+export async function pruneUnapprovedClients() {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60_000);
+  const gone = await db
+    .delete(oauthClient)
+    .where(and(lt(oauthClient.createdAt, dayAgo), unapproved))
+    .returning({ id: oauthClient.id });
+  return gone.length;
+}
+
+/** Unapproved apps registered in the last day. */
+export async function recentUnapprovedClients() {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60_000);
+  const [row] = await db
+    .select({ n: count() })
+    .from(oauthClient)
+    .where(and(gte(oauthClient.createdAt, dayAgo), unapproved));
+  return row?.n ?? 0;
 }

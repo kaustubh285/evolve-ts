@@ -96,6 +96,9 @@ export const gymSession = pgTable(
     // The coach's retry key (T3b, gym_create_workout). The same key twice returns the
     // session the first call made instead of making another.
     idempotencyKey: text(),
+    // What that first call asked for (lib/gym/coach-plan.ts planFingerprint): the same
+    // key with a different plan is refused instead of returning the old session.
+    idempotencyFingerprint: text(),
 
     // The old `workout` row this session was copied from (patch 0002 and the T1 mirror).
     // Nothing writes it since T2. Goes away when the old tables are dropped.

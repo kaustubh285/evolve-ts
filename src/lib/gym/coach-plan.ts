@@ -35,20 +35,21 @@ export const coachItem = z
 export type CoachItem = z.infer<typeof coachItem>;
 
 const items = z.array(coachItem).min(1).max(20);
-const title = z.string().trim().min(1).max(100).optional();
+const title = z.string().trim().min(1).max(100);
 
 export const createWorkoutInput = z.object({
   date: isoDate,
   /** The same key twice returns the first call's session instead of a second one. */
   idempotencyKey: z.string().trim().min(8).max(100),
-  title,
+  title: title.optional(),
   items,
 });
 export type CreateWorkoutInput = z.infer<typeof createWorkoutInput>;
 
 export const updateWorkoutInput = z.object({
   sessionId: z.uuid(),
-  title,
+  /** A new title, or null to remove it. Left out: unchanged. */
+  title: title.nullable().optional(),
   /** The whole new plan: it replaces the draft's exercises and sets. */
   items,
 });
@@ -62,10 +63,14 @@ export const historyInput = z.object({
 
 export const recentContextInput = z.object({
   includeHealthEvents: z.boolean().default(true),
+  /** Free-text notes and medication names on health events: only when asked for. */
+  includeHealthNotes: z.boolean().default(false),
 });
 
 /** How far apart history's from and to may be. */
-export const MAX_HISTORY_DAYS = 366;
+export const MAX_HISTORY_DAYS = 90;
+/** At most this many sessions per history answer (the newest), so it fits in a chat. */
+export const MAX_HISTORY_SESSIONS = 60;
 /** Drafts can be written for yesterday (a late entry) up to this many days ahead. */
 export const MAX_DAYS_AHEAD = 30;
 
@@ -114,10 +119,20 @@ export function checkDraftDate(date: string, today: string): string | null {
   const now = Date.parse(`${today}T00:00:00Z`);
   const diff = Math.round((day - now) / 86_400_000);
   if (diff < -1)
-    return `${date} is in the past. Drafts are for today or later.`;
+    return `${date} is in the past. Drafts are for yesterday or later.`;
   if (diff > MAX_DAYS_AHEAD)
     return `${date} is more than ${MAX_DAYS_AHEAD} days ahead.`;
   return null;
+}
+
+/**
+ * A fingerprint of what a create call asked for (not its key), so a reused key with a
+ * different plan is caught instead of silently returning the old session. Inputs come
+ * out of zod with their keys in schema order, so the same plan gives the same text.
+ */
+export function planFingerprint(input: CreateWorkoutInput): string {
+  const { idempotencyKey: _key, ...plan } = input;
+  return JSON.stringify(plan);
 }
 
 /** Whether a history range is valid. */

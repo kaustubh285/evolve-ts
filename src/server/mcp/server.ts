@@ -72,7 +72,7 @@ export function buildServer(userId: string) {
     {
       title: "D-Terra workout history",
       description:
-        "My D-Terra workouts between two dates (YYYY-MM-DD, at most a year apart), oldest first: each exercise's status (done, skipped, swapped, added, planned), skip reason, coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises.",
+        "My D-Terra workouts between two dates (YYYY-MM-DD, at most 90 days apart), oldest first: each exercise's status (done, skipped, swapped, added, planned), skip reason, coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises. At most the newest 60 sessions: if there were more, truncated is true; ask again with a shorter range.",
       inputSchema: historyInput,
       annotations: READ,
     },
@@ -84,7 +84,7 @@ export function buildServer(userId: string) {
     {
       title: "D-Terra recent context",
       description:
-        "Before planning a D-Terra workout: today's date, days since my last workout, my sleep for the last three nights, drafts already waiting, and health events (for example a migraine) from today and yesterday. Set includeHealthEvents to false to leave health events out.",
+        "Before planning a D-Terra workout: today's date, days since my last workout, my sleep for the last three nights, drafts already waiting, and health events (for example a migraine: type, severity, when) from today and yesterday. Set includeHealthEvents to false to leave health events out. Their free-text notes and medication names are left out unless includeHealthNotes is true; only ask for them when they'd change the plan.",
       inputSchema: recentContextInput,
       annotations: READ,
     },
@@ -96,7 +96,7 @@ export function buildServer(userId: string) {
     {
       title: "Write a D-Terra workout draft",
       description:
-        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. Each item is an exercise id from gym_list_exercises, a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Send a new idempotencyKey (for example a UUID) per workout and reuse it when retrying, so a retry never makes a second workout. One coach draft per date: if one exists, use gym_update_workout.",
+        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. Each item is an exercise id from gym_list_exercises, a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Send a new idempotencyKey (for example a UUID) per workout and reuse it only to retry the exact same call, so a retry never makes a second workout. Reusing a key with a different plan is refused and saves nothing. One coach draft per date: if one exists, use gym_update_workout.",
       inputSchema: createWorkoutInput,
       annotations: WRITE,
     },
@@ -108,7 +108,7 @@ export function buildServer(userId: string) {
     {
       title: "Change a D-Terra workout draft",
       description:
-        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change. Optionally a new title. Only drafts I haven't started can be changed.",
+        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
       inputSchema: updateWorkoutInput,
       annotations: WRITE,
     },

@@ -6,6 +6,8 @@ import {
   checkPlan,
   checkRange,
   createWorkoutInput,
+  planFingerprint,
+  updateWorkoutInput,
 } from "./coach-plan";
 
 const CURL = "11111111-1111-4111-8111-111111111111";
@@ -125,15 +127,51 @@ describe("checkDraftDate", () => {
     assert.equal(checkDraftDate("2027-01-18", today), null);
   });
   it("refuses older dates and dates too far ahead", () => {
-    assert.match(checkDraftDate("2026-12-17", today) ?? "", /past/);
+    assert.match(
+      checkDraftDate("2026-12-17", today) ?? "",
+      /yesterday or later/,
+    );
     assert.match(checkDraftDate("2027-01-19", today) ?? "", /30 days/);
   });
 });
 
 describe("checkRange", () => {
-  it("needs from before to, at most a year apart", () => {
-    assert.equal(checkRange("2026-01-01", "2026-12-31"), null);
+  it("needs from before to, at most 90 days apart", () => {
     assert.match(checkRange("2026-12-31", "2026-01-01") ?? "", /before/);
-    assert.match(checkRange("2025-01-01", "2026-12-31") ?? "", /366/);
+    assert.equal(checkRange("2026-10-01", "2026-12-30"), null); // 90 days
+    assert.match(checkRange("2026-10-01", "2026-12-31") ?? "", /90/);
+  });
+});
+
+describe("planFingerprint", () => {
+  const plan = (reps: number, key = "key-aaaaaaaa") =>
+    createWorkoutInput.parse({
+      // Keys deliberately out of schema order: parsing puts them in order.
+      items: [{ sets: [{ reps }], exerciseId: CURL }],
+      idempotencyKey: key,
+      date: "2026-12-20",
+    });
+  it("is the same for the same plan, whatever the key or key order", () => {
+    assert.equal(
+      planFingerprint(plan(10)),
+      planFingerprint(plan(10, "key-bbbbbbbb")),
+    );
+  });
+  it("differs when the plan differs", () => {
+    assert.notEqual(planFingerprint(plan(10)), planFingerprint(plan(12)));
+  });
+});
+
+describe("updateWorkoutInput", () => {
+  const base = {
+    sessionId: CURL,
+    items: [{ exerciseId: CURL, sets: [{ reps: 5 }] }],
+  };
+  it("takes null to remove the title, and no title to keep it", () => {
+    assert.equal(
+      updateWorkoutInput.parse({ ...base, title: null }).title,
+      null,
+    );
+    assert.equal(updateWorkoutInput.parse(base).title, undefined);
   });
 });
