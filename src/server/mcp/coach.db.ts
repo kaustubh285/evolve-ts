@@ -24,11 +24,14 @@ import {
   checkPlan,
   checkRange,
   MAX_HISTORY_SESSIONS,
+  newExerciseNames,
   planFingerprint,
+  type ResolvedItem,
   type UpdateWorkoutInput,
 } from "#/lib/gym/coach-plan";
+import { cleanName, nameKey } from "#/lib/gym/legacy";
 import type { GymTrackingType } from "#/lib/zod-schemas/gym";
-import { lastUsedDates } from "#/server/gym.db";
+import { createExerciseRow, lastUsedDates } from "#/server/gym.db";
 import { loadSession, sessionsOn } from "#/server/gym-session.db";
 
 /** A problem Claude caused and can fix (bad input, a draft that already exists). */
@@ -250,18 +253,104 @@ async function trackingTypes(tx: Tx, userId: string, ids: string[]) {
   );
 }
 
-async function validatePlan(tx: Tx, userId: string, items: CoachItem[]) {
+/** A new exercise a plan asked for, after the write: added, or matched to one already there. */
+type NewExerciseResult = {
+  name: string; // as stored (a catalog name keeps the catalog's spelling)
+  exerciseId: string;
+  trackingType: GymTrackingType;
+  added: boolean; // false = it was already in the library under this name
+};
+
+/** The user's exercise with this name (case and spacing ignored), as it is. */
+async function existingByName(tx: Tx, userId: string, name: string) {
+  const [row] = await tx
+    .select({
+      id: gymExercise.id,
+      name: gymExercise.name,
+      trackingType: gymExercise.trackingType,
+    })
+    .from(gymExercise)
+    .where(
+      and(
+        eq(gymExercise.userId, userId),
+        sql`lower(${gymExercise.name}) = lower(${cleanName(name)})`,
+        isNull(gymExercise.deletedAt),
+      ),
+    );
+  return row ?? null;
+}
+
+/**
+ * Gives every item an exercise id. A name already in the library (any case or spacing)
+ * is that exercise, used exactly as it is: naming it never changes it. A new one goes
+ * through the logger's "New exercise" path, so a catalog name gets the catalog's details
+ * and tracking type. Runs in the write's transaction, so a plan that's refused
+ * afterwards leaves nothing behind.
+ */
+async function resolveItems(tx: Tx, userId: string, items: CoachItem[]) {
+  // Names in one fixed order, like every other path that creates exercises, so two
+  // transactions at once queue up instead of deadlocking.
+  const wanted = newExerciseNames(items).sort((a, b) => {
+    const [x, y] = [nameKey(a.name), nameKey(b.name)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  const byKey = new Map<string, NewExerciseResult>();
+  for (const ex of wanted) {
+    const id = crypto.randomUUID();
+    const row =
+      (await existingByName(tx, userId, ex.name)) ??
+      (await createExerciseRow(tx, userId, { id, ...ex }));
+    byKey.set(nameKey(ex.name), {
+      name: row.name,
+      exerciseId: row.id,
+      trackingType: row.trackingType,
+      added: row.id === id,
+    });
+  }
+  const resolved: ResolvedItem[] = items.map(
+    ({ exerciseId, newExercise, ...rest }) => ({
+      ...rest,
+      exerciseId:
+        exerciseId ??
+        (byKey.get(nameKey(newExercise?.name ?? "")) as NewExerciseResult)
+          .exerciseId,
+    }),
+  );
+  return { resolved, newExercises: [...byKey.values()] };
+}
+
+/**
+ * Resolves new exercises, then checks every target against each exercise's real
+ * tracking type. Throws (rolling back any exercises it just created) if anything's wrong.
+ */
+async function preparePlan(tx: Tx, userId: string, items: CoachItem[]) {
+  const { resolved, newExercises } = await resolveItems(tx, userId, items);
   const types = await trackingTypes(
     tx,
     userId,
-    items.map((i) => i.exerciseId),
+    resolved.map((i) => i.exerciseId),
   );
-  const problems = checkPlan(items, types);
-  if (problems.length > 0) throw new CoachInputError(problems.join("\n"));
+  const problems = checkPlan(resolved, types);
+  if (problems.length > 0) {
+    // A new name that matched an existing exercise keeps that exercise's tracking type,
+    // which may not be the one Claude asked for. Say so, or the error makes no sense.
+    const asked = new Map(
+      newExerciseNames(items).map((e) => [nameKey(e.name), e.trackingType]),
+    );
+    for (const ex of newExercises) {
+      const wanted = asked.get(nameKey(ex.name));
+      if (wanted && wanted !== ex.trackingType)
+        problems.push(
+          `"${ex.name}" is ${ex.added ? "in the exercise catalog" : `already in the library (id ${ex.exerciseId})`} as a ${ex.trackingType} exercise, so its sets take ${ex.trackingType} targets, not ${wanted}.`,
+        );
+    }
+    throw new CoachInputError(problems.join("\n"));
+  }
+  return { resolved, newExercises };
 }
 
 /** Inserts a plan's items (status planned) and sets (targets only) under a session. */
-async function writePlan(tx: Tx, sessionId: string, items: CoachItem[]) {
+async function writePlan(tx: Tx, sessionId: string, items: ResolvedItem[]) {
   const itemRows = items.map((item, position) => ({
     id: crypto.randomUUID(),
     sessionId,
@@ -366,7 +455,11 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
         `There's already a coach draft for ${input.date} (sessionId ${existing.id}). Change it with gym_update_workout instead.`,
       );
 
-    await validatePlan(tx, userId, input.items);
+    const { resolved, newExercises } = await preparePlan(
+      tx,
+      userId,
+      input.items,
+    );
 
     const id = crypto.randomUUID();
     await tx.insert(gymSession).values({
@@ -379,8 +472,12 @@ export async function createWorkout(userId: string, input: CreateWorkoutInput) {
       idempotencyKey: input.idempotencyKey,
       idempotencyFingerprint: fingerprint,
     });
-    await writePlan(tx, id, input.items);
-    return { created: true, ...(await summary(tx, userId, id)) };
+    await writePlan(tx, id, resolved);
+    return {
+      created: true,
+      ...(await summary(tx, userId, id)),
+      newExercises,
+    };
   });
   return result;
 }
@@ -413,12 +510,16 @@ export async function updateWorkout(userId: string, input: UpdateWorkoutInput) {
         "That session has been started, so it can't be changed from here. Only drafts can.",
       );
 
-    await validatePlan(tx, userId, input.items);
+    const { resolved, newExercises } = await preparePlan(
+      tx,
+      userId,
+      input.items,
+    );
 
     // A draft that was never started has no logged sets, so its plan can be replaced
     // outright (sets go with their items).
     await tx.delete(gymSessionItem).where(eq(gymSessionItem.sessionId, s.id));
-    await writePlan(tx, s.id, input.items);
+    await writePlan(tx, s.id, resolved);
     await tx
       .update(gymSession)
       .set({
@@ -426,6 +527,6 @@ export async function updateWorkout(userId: string, input: UpdateWorkoutInput) {
         ...(input.title !== undefined ? { title: input.title } : {}),
       })
       .where(eq(gymSession.id, s.id));
-    return summary(tx, userId, s.id);
+    return { ...(await summary(tx, userId, s.id)), newExercises };
   });
 }
