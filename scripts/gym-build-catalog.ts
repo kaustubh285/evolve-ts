@@ -14,8 +14,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { CatalogEntry } from "#/lib/gym/catalog";
 import { EXERCISE_MAPPING } from "#/lib/gym/exercise-mapping";
+import { FREE_EXERCISE_DB as REPO } from "#/lib/gym/free-exercise-db";
 
-const REPO = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main";
 const IMAGES_DIR = "public/gym/exercises";
 const CATALOG_FILE = "src/lib/gym/exercise-catalog.json";
 

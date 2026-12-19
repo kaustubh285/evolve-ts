@@ -13,3 +13,6 @@ __unconfig*
 todos.json
 .env.local
 .posthog-wizard-cache/
+
+# Written by scripts/exercise-details.ts when run locally
+exercise-details-pr.md

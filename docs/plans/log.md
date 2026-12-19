@@ -174,6 +174,15 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 - Now `.github/workflows/evals.yml` runs them on PRs that touch quick entry (`src/server/quick-entry.ai.ts`, `src/server/ai.ts`, `src/lib/quick-entry.ts`, the meal schema, `evals/`), and by hand from the Actions tab. About 5 cents a run. Not on every PR, and not after deploys: PostHog's AI tracking covers production.
 - API errors (bad key, outage) are reported as ERROR, apart from the score, and still fail the run. Fork and Dependabot PRs get no secrets, so the job skips with a warning.
 - Next use: moving quick entry from Claude Haiku 4.5 to Claude Haiku 5.5. Change the model, open the PR, compare the run with this one.
+## Chore: exercise-details Action (evolve, 19 Dec 2026)
+
+- Why: since the coach can add exercises (bug fix "The coach couldn't plan an exercise that wasn't in the library"), new ones arrive with no instructions or images. Doing the mapping by hand in Claude Code each time was the alternative.
+- What: a daily workflow asks Evolve for exercises with no details, has Claude pick a free-exercise-db match from a shortlist (or write a few lines), builds the catalog, runs the checks and opens one PR. Details and setup in [docs/exercise-details.md](../exercise-details.md).
+- Auth: a GitHub OIDC token, checked against GitHub's keys and pinned to the repo, the workflow file, `main` and the schedule or manual run. No shared secret to leak or rotate. The endpoint is off (404) unless `EXERCISE_DETAILS_REPOSITORY` is set, and returns only names and tracking types.
+- Claude Opus 5.5 at low effort with server-side fallbacks; picks are checked against the shortlist before anything is written.
+- After review (same PR): the token must also carry the repo's numeric id (`EXERCISE_DETAILS_REPOSITORY_ID`); free-exercise-db is pinned to a commit for both scripts (rebuilding the catalog from it changed nothing); a different window of 20 names each day, so failing names can't crowd out new ones; all text in the PR is escaped, and it shows the instruction text too. Exercise names becoming public (mapping, PR, log) was accepted: the repo is going private.
+- Not covered: the endpoint's success path end to end (it needs a real GitHub token). The token rules have unit tests; the first manual run after setup is the real test.
+- Checked: 110 unit tests (15 new: token rules, names, ranking, picks, the mapping edit, the daily window, escaping), the auth surface check (92, 4 new for the endpoint), the MCP check (51). The shortlist was checked against the real free-exercise-db (887 entries): the right match was in the top 5 for all nine sample names.
 
 ## Bugs
 
