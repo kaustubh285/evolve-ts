@@ -1,21 +1,26 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3b built, in review).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3b live; coach follow-ups merged).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
 ## Resume here
 
-For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). T3b is in review. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
+For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). T3b is live and connected to Claude; the end-to-end test from the phone is next. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: finish T3b, then O4
+### Next: finish T3, one small D-Terra PR, then O4
 
-T3b (D-Terra coach via MCP, branch `feat/t3b-dterra-mcp`) is built and in review. After it merges and deploys:
+T3b (D-Terra coach via MCP) merged as PR #33 and is live. Since then, all merged: the coach can add exercises that aren't in the library (PR #34), a daily GitHub Action fills in new exercises' details through a PR ([docs/exercise-details.md](../exercise-details.md), PR #35), and the quick-entry evals run in CI on PRs that touch quick entry (PR #37). Notes for each in the [log](log.md).
 
-1. Add Evolve as a custom connector in Claude on the web, sign in with the two-factor code, Approve ([docs/mcp.md](../mcp.md)).
-2. From the Claude iPhone app, ask for today's D-Terra workout. The draft should open in D-Terra.
+1. ~~Add Evolve as a custom connector in Claude~~ done 19 Dec 2026: Claude reaches the five tools.
+2. From the Claude iPhone app, ask for a D-Terra workout. The draft should open in D-Terra.
 3. Check which way Claude registered (`oauth_client.client_discovery_id`: `cimd` or empty for dynamic registration) and turn the other off in `src/lib/auth.ts`.
 4. Mark T3 done once a draft from Claude is one I'd log without editing.
+
+Between T3 and O4:
+
+- Merge PR #38, the Action's first exercise-details PR (Seated Overhead Press, Running with hand-written lines, Chin up ((Assisted))).
+- Small PR: rename and delete exercises in D-Terra's library (there's no way to do either today). Fixes the "Chin up ((Assisted))" typo (update its key in `exercise-mapping.ts` in the same PR) and cleans up exercises left behind by replaced coach drafts (PR #34 review).
 
 Then O4 (Orbit's read-only MCP), which can copy T3b's setup.
 
@@ -26,6 +31,11 @@ Then O4 (Orbit's read-only MCP), which can copy T3b's setup.
 - OAuth for Claude (T3b): new OAuth endpoints must go in the allowlist in `src/lib/auth-routes.ts` with a reason, or they answer 404. The OAuth sign-in goes through `/sign-in/email`, so alerts and the per-email lockout cover it. The consent page posts with `fetch` and then navigates, so the CSP's `form-action 'self'` doesn't apply to the redirect to Claude.
 - The Phase 0 dumps are only on the other machine. M2 needs them before dropping Orbit's quest tables.
 - Going live and the rollback are in [deploy-public.md](../deploy-public.md).
+- Orbit's frontend on Vercel: every path but `/` (`/sign-in`, `/saves`, `/settings`, `/reset-password`) answers 404 on a direct load, and the security headers aren't applied. Needs a rewrite to `index.html` in Vercel's config; checking it needs Vercel access.
+- A comment in `src/lib/auth.ts` has a real-looking personal email address as its example. Swap it for an `example.com` one.
+- Quick entry: the evals' 3 known-failing cases (a plain "took" still gets the current time; "lunch" with no food and "skipped breakfast" are logged as meals). Quick entry is still on Claude Haiku 4.5: to move to Haiku 5.5, change the model in a PR and compare its eval run.
+- The repo is going private (planned). The exercise-details Action puts exercise names in the repo (mapping, PRs, Action logs); accepted on that basis.
+- Dependabot opens weekly update PRs in both repos (majors of `@types/node` and the Node and Bun images are ignored).
 
 ### New machine
 
@@ -62,7 +72,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | T3a live, T3b review |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | live, testing       |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
@@ -90,7 +100,7 @@ Next steps, in order:
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
-5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. T3b (MCP coach): in review, branch `feat/t3b-dterra-mcp`.
+5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. ~~T3b (MCP coach)~~ merged PR #33, live 19 Dec 2026; done once the phone test passes (Resume here).
 6. O4
 7. T4
 8. T5
@@ -293,7 +303,7 @@ Rules:
 
 **Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
 
-Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) is in review; setup and testing in [docs/mcp.md](../mcp.md). Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve) and [for T3b](log.md#t3b-d-terra-coach-via-mcp-evolve-19-dec-2026).
+Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) merged PR #33 and is live (19 Dec 2026); setup and testing in [docs/mcp.md](../mcp.md). Follow-ups: the coach can add new exercises (PR #34), and their details are filled in by a daily Action (PR #35). Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve) and [for T3b](log.md#t3b-d-terra-coach-via-mcp-evolve-19-dec-2026).
 
 ### T4: D-Terra offline, PWA + local persistence (evolve)
 
@@ -310,7 +320,7 @@ Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live 
 
 - After a workout is submitted and the phone is online, ask the reason for each skipped exercise (equipment busy, short on time, pain, unwell, other). Quick chips, one screen.
 - If dismissed, unanswered skips count as "carry over", never as failure.
-- New exercises created mid-session get their details filled in (enrichment from free-exercise-db where possible).
+- New exercises created mid-session get their details filled in (enrichment from free-exercise-db where possible). Mostly done early: the exercise-details Action (PR #35) does it daily through a PR; T5 only needs anything it misses.
 - Cardio: the target is last time's numbers. No auto-progression.
 - Cardio trend view per machine: distance, time and pace over recent sessions.
 
