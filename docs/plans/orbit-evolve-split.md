@@ -1,6 +1,6 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; Evolve first, T4 next).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; T4 deferred; T5 next).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
@@ -8,9 +8,9 @@ This file is the single source of truth. Work one phase at a time. At the end of
 
 For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 is done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: T4
+### Next: T5
 
-Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is next; its plan is shown before any code.
+Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. T5 is next; its plan is shown before any code.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -65,7 +65,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
-| T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
+| T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
@@ -94,7 +94,7 @@ Next steps, in order:
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
-6. T4
+6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
 7. T5
 8. R1
 9. L1
@@ -308,6 +308,14 @@ Status: done (19 Dec 2026). T3a (public, locked down) merged PR #21 and is live 
 - Test early on the actual iPhone in airplane mode, including OPFS support in Safari.
 
 **Done when:** a full session logged in airplane mode syncs correctly afterwards, and the app opens with no signal.
+
+Status: deferred (19 Dec 2026). The gym has wifi. Scoping notes for later:
+
+- T2 already made it easy: ids are made on the phone, every call is safe to send twice, and the logger sends calls in order.
+- Storage: plain IndexedDB was recommended over TanStack DB with SQLite in OPFS (pre-1.0, about 1 MB, and a logger rewrite). The data is tiny.
+- TanStack Start has no official offline support, and the common PWA plugin is reported to break production builds. A hand-written service worker, with D-Terra routes rendered in the browser, was the plan.
+- Starting a workout offline needs a server input that takes the whole workout with ids made on the phone.
+- Suggested split: T4a opens offline and shows cached data; T4b logs offline and syncs.
 
 ### T5: D-Terra post-workout review + cardio trends (evolve)
 
