@@ -33,13 +33,21 @@ export const newExercise = z
     name: z.string().trim().min(1).max(100),
     trackingType: z.enum(GYM_TRACKING_TYPES),
   })
-  .strict();
+  .strict()
+  .describe(
+    "An exercise that isn't in the library, instead of exerciseId. Check gym_list_exercises first: a name already there (case and spacing ignored) is that exercise, unchanged, with its own tracking type, and a different spelling ('Pushup' vs 'Push Up') makes a second one. Library style: 'Push Up', 'Goblet Squat (Kettlebell)'. Created only if the draft saves.",
+  );
 export type NewExercise = z.infer<typeof newExercise>;
 
 export const coachItem = z
   .object({
     /** A library exercise (gym_list_exercises). */
-    exerciseId: z.uuid().optional(),
+    exerciseId: z
+      .uuid()
+      .optional()
+      .describe(
+        "An id from gym_list_exercises. Give exactly one of exerciseId or newExercise.",
+      ),
     /** Or one that isn't in the library yet. Exactly one of the two. */
     newExercise: newExercise.optional(),
     /** Why this exercise and these numbers, shown under the exercise in D-Terra. */
@@ -69,6 +77,22 @@ const items = z
   .max(20)
   .refine((list) => newExerciseNames(list).length <= MAX_NEW_EXERCISES, {
     message: `At most ${MAX_NEW_EXERCISES} new exercises per call.`,
+  })
+  .superRefine((list, ctx) => {
+    // One name, one tracking type: otherwise which one wins is a guess.
+    const seen = new Map<string, NewExercise>();
+    list.forEach((item, i) => {
+      const ex = item.newExercise;
+      if (!ex) return;
+      const first = seen.get(nameKey(ex.name));
+      if (!first) seen.set(nameKey(ex.name), ex);
+      else if (first.trackingType !== ex.trackingType)
+        ctx.addIssue({
+          code: "custom",
+          path: [i, "newExercise", "trackingType"],
+          message: `"${ex.name}" is given as both ${first.trackingType} and ${ex.trackingType}. Use one tracking type per exercise.`,
+        });
+    });
   });
 const title = z.string().trim().min(1).max(100);
 

@@ -445,6 +445,17 @@ check(
   names,
 );
 
+const createTool = (
+  (list.body.result?.tools as { name: string; inputSchema?: unknown }[]) ?? []
+).find((t) => t.name === "gym_create_workout");
+check(
+  JSON.stringify(createTool?.inputSchema ?? "").includes(
+    "Give exactly one of exerciseId or newExercise",
+  ),
+  "the tool schema tells Claude to give exactly one of exerciseId and newExercise",
+  createTool?.inputSchema,
+);
+
 async function call(name: string, args: unknown, tok = access) {
   const r = await mcp(tok, "tools/call", { name, arguments: args });
   const text = r.body.result?.content?.[0]?.text ?? "";
@@ -741,6 +752,33 @@ check(
     !!(await myExercise("Glute Bridge")),
   "create adds a new exercise too",
   createdNew.text,
+);
+
+// Naming an exercise that's already there never changes it, even a catalog name whose
+// row has no details yet (the catalog would say weight_reps).
+const bareId = randomUUID();
+await db.query(
+  `insert into gym_exercise (id, user_id, name, tracking_type) values ($1, $2, 'Overhead Press (Dumbbell)', 'reps')`,
+  [bareId, me.id],
+);
+const asIs = await call("gym_update_workout", {
+  sessionId,
+  items: [
+    {
+      newExercise: { name: "overhead press (dumbbell)", trackingType: "reps" },
+      sets: [{ reps: 10 }],
+    },
+  ],
+});
+const bare = await myExercise("Overhead Press (Dumbbell)");
+check(
+  !asIs.isError &&
+    (asIs.json?.newExercises as NewEx[] | undefined)?.[0]?.exerciseId ===
+      bareId &&
+    bare?.tracking_type === "reps" &&
+    bare?.source === null,
+  "a matched exercise is used as it is, never rewritten",
+  { result: asIs.text, bare },
 );
 
 const context = await call("gym_get_recent_context", {

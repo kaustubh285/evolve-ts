@@ -29,7 +29,7 @@ import {
   type ResolvedItem,
   type UpdateWorkoutInput,
 } from "#/lib/gym/coach-plan";
-import { nameKey } from "#/lib/gym/legacy";
+import { cleanName, nameKey } from "#/lib/gym/legacy";
 import type { GymTrackingType } from "#/lib/zod-schemas/gym";
 import { createExerciseRow, lastUsedDates } from "#/server/gym.db";
 import { loadSession, sessionsOn } from "#/server/gym-session.db";
@@ -261,11 +261,31 @@ type NewExerciseResult = {
   added: boolean; // false = it was already in the library under this name
 };
 
+/** The user's exercise with this name (case and spacing ignored), as it is. */
+async function existingByName(tx: Tx, userId: string, name: string) {
+  const [row] = await tx
+    .select({
+      id: gymExercise.id,
+      name: gymExercise.name,
+      trackingType: gymExercise.trackingType,
+    })
+    .from(gymExercise)
+    .where(
+      and(
+        eq(gymExercise.userId, userId),
+        sql`lower(${gymExercise.name}) = lower(${cleanName(name)})`,
+        isNull(gymExercise.deletedAt),
+      ),
+    );
+  return row ?? null;
+}
+
 /**
- * Gives every item an exercise id. New exercises go through the same path as the
- * logger's "New exercise": a name already in the library (any case or spacing) is that
- * exercise, and a catalog name gets the catalog's details and tracking type. Runs in the
- * write's transaction, so a plan that's refused afterwards leaves nothing behind.
+ * Gives every item an exercise id. A name already in the library (any case or spacing)
+ * is that exercise, used exactly as it is: naming it never changes it. A new one goes
+ * through the logger's "New exercise" path, so a catalog name gets the catalog's details
+ * and tracking type. Runs in the write's transaction, so a plan that's refused
+ * afterwards leaves nothing behind.
  */
 async function resolveItems(tx: Tx, userId: string, items: CoachItem[]) {
   // Names in one fixed order, like every other path that creates exercises, so two
@@ -277,7 +297,9 @@ async function resolveItems(tx: Tx, userId: string, items: CoachItem[]) {
   const byKey = new Map<string, NewExerciseResult>();
   for (const ex of wanted) {
     const id = crypto.randomUUID();
-    const row = await createExerciseRow(tx, userId, { id, ...ex });
+    const row =
+      (await existingByName(tx, userId, ex.name)) ??
+      (await createExerciseRow(tx, userId, { id, ...ex }));
     byKey.set(nameKey(ex.name), {
       name: row.name,
       exerciseId: row.id,

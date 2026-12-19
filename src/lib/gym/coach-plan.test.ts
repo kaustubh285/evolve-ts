@@ -153,6 +153,50 @@ describe("new exercises in a plan", () => {
       );
   });
 
+  it("says clearly when an item has both or neither", () => {
+    for (const item of [
+      { sets: [{ reps: 10 }] },
+      { exerciseId: CURL, newExercise: plank, sets: [{ reps: 10 }] },
+    ]) {
+      const parsed = createWorkoutInput.safeParse({ ...base, items: [item] });
+      assert.equal(
+        parsed.error?.issues[0]?.message,
+        "Give exactly one of exerciseId or newExercise.",
+      );
+    }
+  });
+
+  it("refuses one new name with two tracking types", () => {
+    const parsed = createWorkoutInput.safeParse({
+      ...base,
+      items: [
+        { newExercise: plank, sets: [{ durationSec: 30 }] },
+        {
+          newExercise: { name: "plank", trackingType: "reps" },
+          sets: [{ reps: 5 }],
+        },
+      ],
+    });
+    assert.equal(parsed.success, false);
+    assert.match(
+      parsed.error?.issues[0]?.message ?? "",
+      /both time and reps\. Use one tracking type/,
+    );
+    // The same type twice is fine.
+    assert.ok(
+      createWorkoutInput.safeParse({
+        ...base,
+        items: [
+          { newExercise: plank, sets: [{ durationSec: 30 }] },
+          {
+            newExercise: { name: "plank", trackingType: "time" },
+            sets: [{ durationSec: 20 }],
+          },
+        ],
+      }).success,
+    );
+  });
+
   it("allows at most 10 different new exercises per call", () => {
     const item = (name: string) => ({
       newExercise: { name, trackingType: "reps" },
