@@ -10,7 +10,9 @@ For a fresh Claude Code session or a new machine. State on Dec 19, 2026: T3, T5 
 
 ### Next: O5 (Orbit UX pass), then O6 (Orbit quests: todos and events only)
 
-Decided Dec 19, 2026: **quests stay in Orbit for now.** Why: I'm used to Orbit's quests. They need work, but that can wait. Orbit needs attention first: many small UX problems (saving from the list picker leaves the sheet open, the list search is at the top where the thumb can't reach, the quick-add sheet has no close button, and likely more). So L1 is on hold, and so is everything that only exists to move quests out of Orbit: S2 (countdowns are Orbit events), M1, M2 and L2. L1's findings and decisions are kept in its section for when it comes back. Next are two Orbit phases: O5 (the UX pass) and O6 (quests become todos and events only, no priority, no guilt for unfinished ones, no push without a time). Then O4. Also asked the same day: Orbit's AI evals run only on PRs that touch AI code, not on every PR (a small chore PR in orbit).
+Decided Dec 19, 2026: **quests stay in Orbit for now.** Why: I'm used to Orbit's quests. They need work, but that can wait. Orbit needs attention first: many small UX problems (saving from the list picker leaves the sheet open, the list search is at the top where the thumb can't reach, the quick-add sheet has no close button, and likely more). So L1 is on hold, and so is everything that only exists to move quests out of Orbit: S2 (countdowns are Orbit events), M1, M2 and L2. L1's findings and decisions are kept in its section for when it comes back. Next are two Orbit phases: O5 (the UX pass) and O6 (quests become todos and events only, no priority, no guilt for unfinished ones, no push without a time). Then O4. Also asked the same day: Orbit's AI evals run only on PRs that touch AI code, not on every PR (orbit PR #31).
+
+O5 finished on Dec 19, 2026 (orbit PR #33). Open chore PRs from the same day: orbit #31 (evals only on AI changes, and a fix for the evals' `CRON_SECRET` placeholder, which had failed every run since the security review), orbit #32 (a script to clear the old plaintext capture tokens, to run in production by hand; a Vercel rewrite so every path loads), evolve-ts #44 (an example.com address in `auth.ts`; D-Luna marked on hold in Names, Why and Shape). Next is O6.
 
 Decided 19 Dec 2026 (before the above): Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. Cardio trends (once part of T5) are deferred too: not enough cardio logged yet.
 
@@ -83,7 +85,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | M2. Remove quests, countdowns, remembrals from Orbit | orbit                | on hold             |
 | O3. Orbit auth: Clerk to better-auth                 | orbit                | done, merged PR #16 |
 | O4. Orbit read-only MCP                              | orbit                | not started         |
-| O5. Orbit UX pass                                    | orbit                | in progress         |
+| O5. Orbit UX pass                                    | orbit                | done, PR #33        |
 | O6. Orbit quests: todos and events only              | orbit                | not started         |
 | C1. Cleanup: drop unused tables and columns          | evolve + orbit       | not started         |
 | L2. D-Luna voice quest creation (low priority)       | evolve               | on hold             |
@@ -109,7 +111,7 @@ Next steps, in order:
 7. ~~T5~~ done 19 Dec 2026, merged PR #42 (skip reasons only; cardio trends deferred)
 8. ~~R1~~ done Dec 19, 2026, merged PR #43 (a JSON export, not an MCP tool)
 9. ~~L1~~ on hold Dec 19, 2026 (quests stay in Orbit for now)
-10. O5 (Orbit UX pass)
+10. ~~O5~~ done Dec 19, 2026, orbit PR #33 (Orbit UX pass)
 11. O6 (Orbit quests: todos and events only)
 12. O4
 13. C1 (no longer waits for M2)
@@ -494,6 +496,8 @@ Orbit is used every day, and many small things get in the way on the phone. Know
 Then a walkthrough of the main phone flows at phone width (quick add, saves, lists, a save's details, the week board). Everything else found goes in a list, and I pick what's fixed in this PR.
 
 **Done when:** the three known problems are fixed, and the walkthrough's picked fixes are in, checked at phone width.
+
+Status: done (Dec 19, 2026), orbit PR #33. All nine walkthrough findings were picked. Still to check on the iPhone: the list search at the bottom with the keyboard open. Notes in the [log](log.md#o5-orbit-ux-pass-orbit-dec-19-2026).
 
 ### O6: Orbit quests, todos and events only (orbit)
 

@@ -224,6 +224,16 @@ Status: done, merged PR #43.
 - **Kept for later:** L1's detailed plan from the same day is summarized in its section of the plan. The main finding: Evolve has no web app manifest or service worker, which iPhone web push needs.
 - Orbit's AI evals move out of the every-PR checks into their own workflow that runs only when AI code changes (asked the same day).
 
+## O5: Orbit UX pass (orbit, Dec 19, 2026)
+
+Status: done, orbit PR #33.
+
+- **The three known problems:** "Save bookmark" in the list picker now closes the quick-add sheet when that was the last card. On phones the list search sits at the bottom, above Done and Save, and the picker stays above the keyboard the same way the quick-add sheet does (`useVisibleArea`, now its own file). The quick-add sheet has a close button.
+- **From a walkthrough at phone width** (all nine picked): a card's own ✓ also closes the sheet; the mic moved from a floating button (it covered a list card's menu) into the quick-add bar on phones; every tab is labeled; Home was highlighted on every page outside the bar (a prefix match on `/`), now only on `/`; a save with no title shows its link instead of "—"; Delete moved from the row of icons at the top of a save's details to the bottom (it still asks); lists with no description show no "--"; toasts show at the top on phones, below the notch; the New list form lost its red Cancel button.
+- **Found on the way:** Orbit's AI evals had failed on every PR since the security review, before any model call: `CRON_SECRET` must be 32 characters, and the evals' placeholder was `"evals"`. Fixed in orbit PR #31, which also moves the evals to their own workflow that runs only when AI code changes.
+- **Found on the way, for O6:** `GET /quests` doesn't filter soft-deleted rows. The 19 note quests O2b soft-deleted stay hidden only because the app filters notes out.
+- Checked: typecheck; headless Chromium at iPhone size with a throwaway local account (each fix, Delete still asks and deletes, no page errors) and at desktop size. Not checked: the iPhone keyboard with the list search at the bottom.
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.
