@@ -5,7 +5,9 @@ import { NAV_ITEMS } from "./nav-items";
 
 // Phone order (thumb-reach): Check-in first, Home second.
 const ORDER = ["/check-in", "/", "/gym", "/health"] as const;
-const ITEMS = ORDER.flatMap((to) => NAV_ITEMS.filter((item) => item.to === to));
+const ITEMS = ORDER.flatMap((section) =>
+  NAV_ITEMS.filter((item) => item.section === section),
+);
 
 /** Phone navigation: icon + label tabs along the bottom (AppShell.Footer, hidden from `sm`). */
 export function EvolveBottomNav() {
@@ -20,9 +22,9 @@ export function EvolveBottomNav() {
       wrap="nowrap"
       grow
     >
-      {ITEMS.map(({ label, to, icon: Icon }) => {
+      {ITEMS.map(({ label, to, section, icon: Icon }) => {
         // fuzzy: /check-in/2026-11-21 still highlights "Check-in". Home must be exact.
-        const active = !!matchRoute({ to, fuzzy: to !== "/" });
+        const active = !!matchRoute({ to: section, fuzzy: section !== "/" });
         return (
           <LinkAnchor
             key={to}

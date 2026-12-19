@@ -20,8 +20,8 @@ export function EvolveHeader() {
           {NAV_ITEMS.map((item) => {
             // fuzzy: /check-in/2026-11-12 still highlights "Check-in". Home must be exact.
             const active = !!matchRoute({
-              to: item.to,
-              fuzzy: item.to !== "/",
+              to: item.section,
+              fuzzy: item.section !== "/",
             });
             return (
               <LinkAnchor

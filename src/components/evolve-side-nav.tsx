@@ -18,13 +18,13 @@ export function EvolveSideNav({ onNavigate }: { onNavigate?: () => void }) {
   const clearRecent = useRecentCheckInDates().clearRecent;
   return (
     <Stack component="nav" gap={4}>
-      {NAV_ITEMS.map(({ label, to, icon: Icon }) => (
+      {NAV_ITEMS.map(({ label, to, section, icon: Icon }) => (
         <LinkNavLink
           key={to}
           to={to}
           label={label}
           leftSection={<Icon size={18} />}
-          active={!!matchRoute({ to, fuzzy: to !== "/" })}
+          active={!!matchRoute({ to: section, fuzzy: section !== "/" })}
           onClick={onNavigate}
         />
       ))}

@@ -189,6 +189,12 @@ Status: done. Merged PR #33, live 19 Dec 2026. T3 was marked done the same day: 
 
 Found while using the apps. Each is fixed in a small PR between phases.
 
+### No way to move between days in D-Terra (evolve, 19 Dec 2026)
+
+- What happened: the nav's D-Terra link opened today, and the day page had no way to reach tomorrow or another day except editing the URL.
+- Fix (branch `fix/gym-day-arrows-and-nav`): the day page has previous and next day arrows, plus "Today" on any other day. D-Terra in the nav (side, header, bottom) opens `/gym/history`; nav items now say which section they highlight (`section` in `src/components/nav-items.ts`), so D-Terra stays highlighted on day, session and library pages. History's "Today" button still opens today's open workout.
+- Checked in a browser (production build, throwaway database, desktop and phone): the nav link and highlight, the arrows and Today, and #39's screens that weren't checked before: the coach's reasoning on a draft, and the library's rename, merge prompt, delete, refusal for a used exercise and the catalog note.
+
 ### The coach read "note: expected string" as a server bug (evolve, 19 Dec 2026)
 
 - What happened: right after the workout note became required, a chat that had loaded the tools before the deploy sent `gym_update_workout` with notes on every item but no top-level `note`. The error ("note: expected string, received undefined") didn't say which note, so Claude decided the server was broken and stopped after three tries. A new chat (fresh tool definitions) works.
