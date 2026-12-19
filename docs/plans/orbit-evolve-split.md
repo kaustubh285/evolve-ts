@@ -1,23 +1,20 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3: coach notes, library edits, CIMD only, in review).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; O4 next).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
 ## Resume here
 
-For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3a is live (Evolve public, locked down, no Tailscale). T3b is live and connected to Claude; the end-to-end test from the phone is next. This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
+For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 is done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: finish T3, then O4
+### Next: O4
 
-T3b (D-Terra coach via MCP) merged as PR #33 and is live. Since then, all merged: the coach can add exercises that aren't in the library (PR #34), a daily GitHub Action fills in new exercises' details through a PR ([docs/exercise-details.md](../exercise-details.md), PR #35), and the quick-entry evals run in CI on PRs that touch quick entry (PR #37). Notes for each in the [log](log.md).
+O4 is Orbit's read-only MCP. It can copy T3b's setup: Better Auth's MCP plugin, CIMD only, the consent page, and `scripts/check-mcp.ts`.
 
-1. ~~Add Evolve as a custom connector in Claude~~ done 19 Dec 2026: Claude reaches the five tools.
-2. ~~From the Claude iPhone app, ask for a D-Terra workout~~ done 19 Dec 2026: the draft opened in D-Terra. Two gaps (targets that didn't match the notes, no reasoning for the workout) are fixed in branch `feat/coach-notes-library-edits`, with rename, merge and delete in the library.
-3. ~~Check which way Claude registered~~ CIMD, so dynamic registration is off (same branch).
-4. After that PR deploys: in D-Terra's library, rename "Chin up ((Assisted))" to "Chin Up (Assisted)" and merge. Then ask Claude for a new draft. Mark T3 done once it's one I'd log without editing.
+T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
-Then O4 (Orbit's read-only MCP), which can copy T3b's setup.
+Small fix waiting (planned 19 Dec 2026, not built): previous and next day arrows on D-Terra's day page, plus a "Today" button on other days. The nav's D-Terra link would go to `/gym/history` and stay highlighted on every D-Terra page.
 
 ### Open loose ends (none blocking)
 
@@ -67,7 +64,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | O2. Orbit notes become saves                         | orbit                | done, merged PR #20 |
 | T1. D-Terra library + data model                     | evolve               | done, merged PR #15 |
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
-| T3. Evolve public + D-Terra coach via MCP            | evolve               | live, last check    |
+| T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | not started         |
 | T5. D-Terra post-workout review + cardio trends      | evolve               | not started         |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
@@ -95,7 +92,7 @@ Next steps, in order:
 2. ~~Orbit CI (chore, orbit)~~ done, orbit PR #21. Notes in the [log](log.md#chore-orbit-ci-orbit).
 3. ~~O2b~~ done, orbit PR #22, run in production 16 Dec 2026. Notes in the [log](log.md#o2b-note-quests-become-note-saves-orbit).
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
-5. T3, as two PRs. ~~T3a (public, locked down)~~ merged PR #21, live at its custom domain since 16 Dec 2026. ~~T3b (MCP coach)~~ merged PR #33, live 19 Dec 2026; done once the phone test passes (Resume here).
+5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
 6. O4
 7. T4
 8. T5
@@ -298,7 +295,7 @@ Rules:
 
 **Done when:** Evolve is reachable without Tailscale and locked down, and asking Claude on my phone for today's workout produces a draft in D-Terra that I'd log without editing.
 
-Status: split into two PRs. T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) merged PR #33 and is live (19 Dec 2026); setup and testing in [docs/mcp.md](../mcp.md). Follow-ups: the coach can add new exercises (PR #34), and their details are filled in by a daily Action (PR #35). Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve) and [for T3b](log.md#t3b-d-terra-coach-via-mcp-evolve-19-dec-2026).
+Status: done (19 Dec 2026). T3a (public, locked down) merged PR #21 and is live (16 Dec 2026); the go-live steps are in [deploy-public.md](../deploy-public.md). T3b (MCP server and the five tools) merged PR #33 and is live (19 Dec 2026); setup and testing in [docs/mcp.md](../mcp.md). Follow-ups: the coach can add new exercises (PR #34), and their details are filled in by a daily Action (PR #35). Each draft carries the coach's reasoning (PR #39). Claude registers with CIMD, so dynamic registration is off (PR #39). "Done when" met: a draft from Claude on the phone was right without editing. Notes in the [log](log.md#t3a-evolve-public-locked-down-evolve) and [for T3b](log.md#t3b-d-terra-coach-via-mcp-evolve-19-dec-2026).
 
 ### T4: D-Terra offline, PWA + local persistence (evolve)
 

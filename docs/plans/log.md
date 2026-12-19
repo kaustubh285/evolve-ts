@@ -153,10 +153,10 @@ Same review as Evolve's above. No way into Orbit's data without signing in. Orbi
 
 ## T3b: D-Terra coach via MCP (evolve, 19 Dec 2026)
 
-Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp.md).
+Status: done. Merged PR #33, live 19 Dec 2026. T3 was marked done the same day: on the phone, Claude built a workout, then replaced it with a new plan (with a note saying what changed), and the draft had the right targets and reasoning. Follow-ups are in the Bugs section (#34, #39, #40) and the exercise-details Action (#35). Setup, security model and testing steps: [docs/mcp.md](../mcp.md).
 
 - **Better Auth's MCP support moved to separate packages** (1.7.31): `@better-auth/mcp` (Evolve is the OAuth server, tokens bound to the `/api/mcp` URL), `@better-auth/oauth-provider` (its client plugin carries the OAuth request through the login page), `@better-auth/cimd` (client ID metadata documents) and `@modelcontextprotocol/server` v2. The old built-in `mcp` plugin is gone from `better-auth`.
-- **How Claude registers isn't documented** (Anthropic's custom connector article returned 404 on 19 Dec 2026), so both ways are on: CIMD and open dynamic registration. Registering gets an app nothing: a token still needs the password, the two-factor code and Approve. After the first real connection, `oauth_client.client_discovery_id` shows which one Claude used; turn the other off.
+- **How Claude registers isn't documented** (later: Claude used CIMD, so dynamic registration was turned off in #39) (Anthropic's custom connector article returned 404 on 19 Dec 2026), so both ways are on: CIMD and open dynamic registration. Registering gets an app nothing: a token still needs the password, the two-factor code and Approve. After the first real connection, `oauth_client.client_discovery_id` shows which one Claude used; turn the other off.
 - **MCP protocol version.** The SDK's `legacy: "reject"` (in Better Auth's example) only serves the 2026-07-28 protocol. Left at the default, which also serves 2025 clients statelessly, since which version Claude speaks isn't documented either.
 - **Two-factor and OAuth together.** The OAuth plugin resumes the flow on whichever request first sets a session cookie. With two-factor on, that's `/two-factor/verify-totp`, not `/sign-in/email`, so the login page follows a `{ redirect, url }` answer from either step. `twoFactor` comes before `mcp` in the plugins list.
 - **Discovery documents live at the root** (`/.well-known/...`), outside `/api/auth`. One route (`src/routes/[.]well-known/$.ts`) serves the exact paths and 404s the rest. The protected-resource document is built by the MCP plugin inside Better Auth's handler, the authorization-server one by `oauthProviderAuthServerMetadata`.
@@ -174,6 +174,7 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 - Now `.github/workflows/evals.yml` runs them on PRs that touch quick entry (`src/server/quick-entry.ai.ts`, `src/server/ai.ts`, `src/lib/quick-entry.ts`, the meal schema, `evals/`), and by hand from the Actions tab. About 5 cents a run. Not on every PR, and not after deploys: PostHog's AI tracking covers production.
 - API errors (bad key, outage) are reported as ERROR, apart from the score, and still fail the run. Fork and Dependabot PRs get no secrets, so the job skips with a warning.
 - Next use: moving quick entry from Claude Haiku 4.5 to Claude Haiku 5.5. Change the model, open the PR, compare the run with this one.
+
 ## Chore: exercise-details Action (evolve, 19 Dec 2026)
 
 - Why: since the coach can add exercises (bug fix "The coach couldn't plan an exercise that wasn't in the library"), new ones arrive with no instructions or images. Doing the mapping by hand in Claude Code each time was the alternative.
