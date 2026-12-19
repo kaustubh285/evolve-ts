@@ -1,0 +1,130 @@
+// Inputs and rules for the D-Terra coach's MCP tools (T3b). Claude sends a plan; Evolve
+// checks every part of it before anything is written. Pure (no DB), so tests cover the
+// rules directly. The tools are in src/server/mcp/.
+
+import { z } from "zod";
+import { MEASURES, type Measure } from "#/lib/gym/logger";
+import { isoDate } from "#/lib/zod-schemas/common";
+import type { GymTrackingType } from "#/lib/zod-schemas/gym";
+
+/** One set's target. Which fields are allowed depends on the exercise's tracking type. */
+export const coachSetTarget = z
+  .object({
+    weightKg: z.number().min(0).max(500).optional(),
+    reps: z.number().int().min(1).max(200).optional(),
+    distanceM: z.number().int().min(1).max(100_000).optional(),
+    durationSec: z
+      .number()
+      .int()
+      .min(1)
+      .max(4 * 60 * 60)
+      .optional(),
+  })
+  .strict();
+export type CoachSetTarget = z.infer<typeof coachSetTarget>;
+
+export const coachItem = z
+  .object({
+    exerciseId: z.uuid(),
+    /** Why this exercise and these numbers, shown under the exercise in D-Terra. */
+    note: z.string().trim().max(500).optional(),
+    /** One entry per set, in order. */
+    sets: z.array(coachSetTarget).min(1).max(10),
+  })
+  .strict();
+export type CoachItem = z.infer<typeof coachItem>;
+
+const items = z.array(coachItem).min(1).max(20);
+const title = z.string().trim().min(1).max(100).optional();
+
+export const createWorkoutInput = z.object({
+  date: isoDate,
+  /** The same key twice returns the first call's session instead of a second one. */
+  idempotencyKey: z.string().trim().min(8).max(100),
+  title,
+  items,
+});
+export type CreateWorkoutInput = z.infer<typeof createWorkoutInput>;
+
+export const updateWorkoutInput = z.object({
+  sessionId: z.uuid(),
+  title,
+  /** The whole new plan: it replaces the draft's exercises and sets. */
+  items,
+});
+export type UpdateWorkoutInput = z.infer<typeof updateWorkoutInput>;
+
+export const historyInput = z.object({
+  from: isoDate,
+  to: isoDate,
+  exerciseIds: z.array(z.uuid()).min(1).max(50).optional(),
+});
+
+export const recentContextInput = z.object({
+  includeHealthEvents: z.boolean().default(true),
+});
+
+/** How far apart history's from and to may be. */
+export const MAX_HISTORY_DAYS = 366;
+/** Drafts can be written for yesterday (a late entry) up to this many days ahead. */
+export const MAX_DAYS_AHEAD = 30;
+
+/**
+ * Everything wrong with a plan, as sentences Claude can act on. Empty = fine.
+ * `exercises` is the user's library: id → tracking type.
+ */
+export function checkPlan(
+  plan: CoachItem[],
+  exercises: Map<string, GymTrackingType>,
+): string[] {
+  const problems: string[] = [];
+  plan.forEach((item, i) => {
+    const where = `items[${i}]`;
+    const type = exercises.get(item.exerciseId);
+    if (!type) {
+      problems.push(
+        `${where}: exercise ${item.exerciseId} isn't in the library. Use an id from gym_list_exercises.`,
+      );
+      return;
+    }
+    const allowed = MEASURES[type];
+    item.sets.forEach((set, s) => {
+      const given = (Object.keys(set) as Measure[]).filter(
+        (m) => set[m] !== undefined,
+      );
+      const extra = given.filter((m) => !allowed.includes(m));
+      if (extra.length > 0) {
+        problems.push(
+          `${where}.sets[${s}]: ${extra.join(", ")} doesn't fit a ${type} exercise (allowed: ${allowed.join(", ")}).`,
+        );
+      }
+      if (!given.some((m) => allowed.includes(m))) {
+        problems.push(
+          `${where}.sets[${s}]: needs a target (${allowed.join(" and/or ")}).`,
+        );
+      }
+    });
+  });
+  return problems;
+}
+
+/** Whether a draft may be written for `date`, given today's date in the app's zone. */
+export function checkDraftDate(date: string, today: string): string | null {
+  const day = Date.parse(`${date}T00:00:00Z`);
+  const now = Date.parse(`${today}T00:00:00Z`);
+  const diff = Math.round((day - now) / 86_400_000);
+  if (diff < -1)
+    return `${date} is in the past. Drafts are for today or later.`;
+  if (diff > MAX_DAYS_AHEAD)
+    return `${date} is more than ${MAX_DAYS_AHEAD} days ahead.`;
+  return null;
+}
+
+/** Whether a history range is valid. */
+export function checkRange(from: string, to: string): string | null {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  if (days < 0) return "`from` must be on or before `to`.";
+  if (days > MAX_HISTORY_DAYS)
+    return `At most ${MAX_HISTORY_DAYS} days at a time.`;
+  return null;
+}

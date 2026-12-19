@@ -5,5 +5,6 @@ export * from "./gym";
 export * from "./health_event";
 export * from "./meal";
 export * from "./medication";
+export * from "./oauth";
 export * from "./patches";
 export * from "./workouts";

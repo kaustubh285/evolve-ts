@@ -151,6 +151,22 @@ Same review as Evolve's above. No way into Orbit's data without signing in. Orbi
 - **Other fixes:** generic 500s in production (Drizzle messages carry SQL), security headers on the API and the frontend (`vercel.json`, with a `script-src 'self'` CSP, checked locally against the built app), the image proxy only returns images (size and time capped, `nosniff`, sandboxed), the scraper blocks more reserved ranges and internal hostnames, verified TLS to Neon, non-root containers on digest-pinned images, local Postgres and Drizzle Studio on loopback only, `CRON_SECRET` at least 32 characters, API docs off in production, a quest can't be attached to someone else's quest, soft-deleted users are refused, no titles or raw model output in logs, the stale committed `dist`, the unused Railway frontend config and the root `Dockerfile` are gone. That Dockerfile was left from Railway and couldn't start the API (wrong migrations path); Render builds `packages/orbit-api/Dockerfile`, which applies new migrations on every start.
 - Left as is: DNS rebinding in the scraper (needs the fetch to pin the resolved IP) and signed image-proxy URLs. Both are low impact: blind requests only, and only for a signed-in user or the capture token.
 
+## T3b: D-Terra coach via MCP (evolve, 19 Dec 2026)
+
+Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp.md).
+
+- **Better Auth's MCP support moved to separate packages** (1.7.31): `@better-auth/mcp` (Evolve is the OAuth server, tokens bound to the `/api/mcp` URL), `@better-auth/oauth-provider` (its client plugin carries the OAuth request through the login page), `@better-auth/cimd` (client ID metadata documents) and `@modelcontextprotocol/server` v2. The old built-in `mcp` plugin is gone from `better-auth`.
+- **How Claude registers isn't documented** (Anthropic's custom connector article returned 404 on 19 Dec 2026), so both ways are on: CIMD and open dynamic registration. Registering gets an app nothing: a token still needs the password, the two-factor code and Approve. After the first real connection, `oauth_client.client_discovery_id` shows which one Claude used; turn the other off.
+- **MCP protocol version.** The SDK's `legacy: "reject"` (in Better Auth's example) only serves the 2026-07-28 protocol. Left at the default, which also serves 2025 clients statelessly, since which version Claude speaks isn't documented either.
+- **Two-factor and OAuth together.** The OAuth plugin resumes the flow on whichever request first sets a session cookie. With two-factor on, that's `/two-factor/verify-totp`, not `/sign-in/email`, so the login page follows a `{ redirect, url }` answer from either step. `twoFactor` comes before `mcp` in the plugins list.
+- **Discovery documents live at the root** (`/.well-known/...`), outside `/api/auth`. One route (`src/routes/[.]well-known/$.ts`) serves the exact paths and 404s the rest. The protected-resource document is built by the MCP plugin inside Better Auth's handler, the authorization-server one by `oauthProviderAuthServerMetadata`.
+- **Disconnecting is immediate.** Access tokens are JWTs (checked by signature), so deleting tokens alone would leave one working for up to an hour. `/api/mcp` also checks the consent still exists; disconnecting deletes it with the tokens.
+- **Coach notes:** T2 already showed `coach_note` once under the exercise name, which is what the tools write to. The plan's "under the placeholder" was changed to match.
+- **Idempotency:** `gym_session.idempotency_key`, unique per user. `create_workout` takes a per-user advisory lock so two retries arriving together can't both create. One coach draft per date; a second gets the first's id and is told to update it. `update_workout` replaces the whole plan, so a retry is harmless.
+- **GET and DELETE on `/api/mcp`** fell through to the app's HTML page (200). They now answer 405.
+- Migration 0011 adds only tables (`jwks`, `oauth_*`) and the nullable `gym_session.idempotency_key`. The signing key is made on first use.
+- Checked: lint, typecheck, 92 unit tests (10 new for plan validation, 1 for the allowlist), the auth surface check (88) and the new MCP check (43) against a local production build on a throwaway database.
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.

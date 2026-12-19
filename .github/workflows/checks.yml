@@ -122,6 +122,12 @@ jobs:
           AUTH_SURFACE_URL: http://127.0.0.1:3300
         run: bun run check:auth-surface
 
+      # After the auth surface check: it expects a fresh server (rate limit counts).
+      - name: MCP end to end (OAuth with two-factor, the coach tools, isolation)
+        env:
+          MCP_CHECK_URL: http://127.0.0.1:3300
+        run: bun run check:mcp
+
       - name: App log
         if: failure()
         run: cat app.log

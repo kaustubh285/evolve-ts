@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { GymTrackingType } from "#/lib/zod-schemas/gym";
+import {
+  checkDraftDate,
+  checkPlan,
+  checkRange,
+  createWorkoutInput,
+} from "./coach-plan";
+
+const CURL = "11111111-1111-4111-8111-111111111111";
+const ROW = "22222222-2222-4222-8222-222222222222";
+const PLANK = "33333333-3333-4333-8333-333333333333";
+const PUSHUP = "44444444-4444-4444-8444-444444444444";
+const UNKNOWN = "55555555-5555-4555-8555-555555555555";
+
+const library = new Map<string, GymTrackingType>([
+  [CURL, "weight_reps"],
+  [ROW, "distance_time"],
+  [PLANK, "time"],
+  [PUSHUP, "reps"],
+]);
+
+describe("checkPlan", () => {
+  it("accepts targets that fit each tracking type", () => {
+    assert.deepEqual(
+      checkPlan(
+        [
+          { exerciseId: CURL, sets: [{ weightKg: 12.5, reps: 10 }] },
+          { exerciseId: CURL, sets: [{ reps: 12 }] }, // bodyweight-ish: reps only
+          { exerciseId: ROW, sets: [{ distanceM: 2000, durationSec: 480 }] },
+          { exerciseId: ROW, sets: [{ durationSec: 600 }] },
+          { exerciseId: PLANK, sets: [{ durationSec: 60 }] },
+          { exerciseId: PUSHUP, sets: [{ reps: 20 }] },
+        ],
+        library,
+      ),
+      [],
+    );
+  });
+
+  it("rejects exercises that aren't in the library", () => {
+    const problems = checkPlan(
+      [{ exerciseId: UNKNOWN, sets: [{ reps: 5 }] }],
+      library,
+    );
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /isn't in the library/);
+  });
+
+  it("rejects targets the tracking type doesn't have", () => {
+    const problems = checkPlan(
+      [
+        { exerciseId: ROW, sets: [{ weightKg: 20, distanceM: 1000 }] },
+        { exerciseId: PLANK, sets: [{ durationSec: 60, reps: 3 }] },
+      ],
+      library,
+    );
+    assert.equal(problems.length, 2);
+    assert.match(problems[0], /items\[0\]\.sets\[0\]: weightKg doesn't fit/);
+    assert.match(problems[1], /items\[1\]\.sets\[0\]: reps doesn't fit/);
+  });
+
+  it("rejects sets with no target", () => {
+    const problems = checkPlan([{ exerciseId: CURL, sets: [{}] }], library);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /needs a target/);
+  });
+
+  it("reports every problem at once", () => {
+    const problems = checkPlan(
+      [
+        { exerciseId: UNKNOWN, sets: [{ reps: 5 }] },
+        { exerciseId: PUSHUP, sets: [{ reps: 10 }, { weightKg: 5 }] },
+      ],
+      library,
+    );
+    // unknown exercise; weightKg on reps; and that set has no reps
+    assert.equal(problems.length, 3);
+  });
+});
+
+describe("createWorkoutInput", () => {
+  const valid = {
+    date: "2026-12-20",
+    idempotencyKey: "a1b2c3d4-retry-key",
+    items: [{ exerciseId: CURL, note: "+2.5 kg", sets: [{ reps: 10 }] }],
+  };
+
+  it("accepts a valid plan", () => {
+    assert.ok(createWorkoutInput.safeParse(valid).success);
+  });
+
+  it("rejects unknown fields, bad numbers and empty plans", () => {
+    const bad = [
+      { ...valid, items: [] },
+      { ...valid, idempotencyKey: "short" },
+      { ...valid, date: "20-12-2026" },
+      {
+        ...valid,
+        items: [{ exerciseId: CURL, sets: [{ reps: 10, rpe: 8 }] }],
+      },
+      { ...valid, items: [{ exerciseId: CURL, sets: [{ reps: -1 }] }] },
+      { ...valid, items: [{ exerciseId: CURL, sets: [{ reps: 2.5 }] }] },
+      { ...valid, items: [{ exerciseId: "not-a-uuid", sets: [{ reps: 1 }] }] },
+      {
+        ...valid,
+        items: [{ exerciseId: CURL, sets: Array(11).fill({ reps: 5 }) }],
+      },
+    ];
+    for (const input of bad)
+      assert.equal(
+        createWorkoutInput.safeParse(input).success,
+        false,
+        JSON.stringify(input),
+      );
+  });
+});
+
+describe("checkDraftDate", () => {
+  const today = "2026-12-19";
+  it("allows yesterday to 30 days ahead", () => {
+    assert.equal(checkDraftDate("2026-12-18", today), null);
+    assert.equal(checkDraftDate(today, today), null);
+    assert.equal(checkDraftDate("2027-01-18", today), null);
+  });
+  it("refuses older dates and dates too far ahead", () => {
+    assert.match(checkDraftDate("2026-12-17", today) ?? "", /past/);
+    assert.match(checkDraftDate("2027-01-19", today) ?? "", /30 days/);
+  });
+});
+
+describe("checkRange", () => {
+  it("needs from before to, at most a year apart", () => {
+    assert.equal(checkRange("2026-01-01", "2026-12-31"), null);
+    assert.match(checkRange("2026-12-31", "2026-01-01") ?? "", /before/);
+    assert.match(checkRange("2025-01-01", "2026-12-31") ?? "", /366/);
+  });
+});

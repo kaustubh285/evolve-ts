@@ -32,6 +32,28 @@ describe("auth route allowlist", () => {
     }
   });
 
+  it("opens only the OAuth endpoints Claude's connector needs", () => {
+    assert.ok(allowed("GET", "/api/auth/oauth2/authorize"));
+    assert.ok(allowed("POST", "/api/auth/oauth2/token"));
+    assert.ok(allowed("POST", "/api/auth/oauth2/consent"));
+    assert.ok(allowed("POST", "/api/auth/oauth2/register"));
+    for (const path of [
+      "/api/auth/token", // session JWTs
+      "/api/auth/jwks",
+      "/api/auth/oauth2/userinfo",
+      "/api/auth/oauth2/introspect",
+      "/api/auth/oauth2/create-client",
+      "/api/auth/oauth2/get-clients",
+      "/api/auth/oauth2/get-consents",
+      "/api/auth/oauth2/delete-consent",
+      "/api/auth/oauth2/continue",
+      "/api/auth/admin/oauth2/create-client",
+    ]) {
+      assert.equal(allowed("POST", path), false, path);
+      assert.equal(allowed("GET", path), false, path);
+    }
+  });
+
   it("sign-up only while sign-ups are open", () => {
     assert.equal(allowed("POST", "/api/auth/sign-up/email"), false);
     assert.ok(allowed("POST", "/api/auth/sign-up/email", open));

@@ -24,11 +24,13 @@ import { useState } from "react";
 import { renderSVG } from "uqr";
 import { PageWrapper } from "#/components/page-wrapper";
 import { authClient } from "#/lib/auth-client";
+import { disconnectApp, getConnections } from "#/server/oauth.functions";
 
 // Same as minPasswordLength in src/lib/auth.ts.
 const MIN_PASSWORD = 12;
 
 export const Route = createFileRoute("/_authed/account")({
+  loader: async () => ({ connections: await getConnections() }),
   component: AccountPage,
 });
 
@@ -46,6 +48,7 @@ function AccountPage() {
         <TwoFactorCard />
         <PasswordCard />
         <SessionsCard />
+        <ConnectedAppsCard />
       </Stack>
     </PageWrapper>
   );
@@ -507,6 +510,73 @@ function SessionsCard() {
             Sign out other devices
           </Button>
         </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+// ── Connected apps (T3b) ──────────────────────────────────────────────────
+
+/** Apps approved through OAuth (Claude's connector). Disconnecting works at once. */
+function ConnectedAppsCard() {
+  const { connections } = Route.useLoaderData();
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(clientId: string) {
+    setBusy(clientId);
+    setError(null);
+    try {
+      await disconnectApp({ data: { clientId } });
+      await router.invalidate();
+    } catch {
+      setError("Couldn't disconnect it. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card withBorder padding="lg">
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          Connected apps
+        </Title>
+        <Text size="sm" c="dimmed">
+          Apps you approved, like Claude's D-Terra coach. Disconnecting stops
+          them straight away; they have to ask again to get back in.
+        </Text>
+        {error && (
+          <Alert color="red" variant="light" p="xs">
+            {error}
+          </Alert>
+        )}
+        {connections.length === 0 ? (
+          <Text size="sm">None.</Text>
+        ) : (
+          connections.map((c) => (
+            <Group key={c.clientId} justify="space-between" wrap="nowrap">
+              <div>
+                <Text size="sm" fw={500}>
+                  {c.name}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {c.host ? `${c.host}, ` : ""}since{" "}
+                  {new Date(c.connectedAt).toLocaleDateString()}
+                </Text>
+              </div>
+              <Button
+                variant="default"
+                size="xs"
+                loading={busy === c.clientId}
+                onClick={() => remove(c.clientId)}
+              >
+                Disconnect
+              </Button>
+            </Group>
+          ))
+        )}
       </Stack>
     </Card>
   );

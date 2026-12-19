@@ -93,6 +93,9 @@ export const gymSession = pgTable(
 
     // Where it was imported from (Strong share link). Lets a re-paste skip duplicates.
     sourceUrl: text(),
+    // The coach's retry key (T3b, gym_create_workout). The same key twice returns the
+    // session the first call made instead of making another.
+    idempotencyKey: text(),
 
     // The old `workout` row this session was copied from (patch 0002 and the T1 mirror).
     // Nothing writes it since T2. Goes away when the old tables are dropped.
@@ -109,6 +112,9 @@ export const gymSession = pgTable(
     uniqueIndex("gym_session_user_source_url_uq")
       .on(t.userId, t.sourceUrl)
       .where(sql`${t.deletedAt} is null and ${t.sourceUrl} is not null`),
+    uniqueIndex("gym_session_user_idempotency_key_uq")
+      .on(t.userId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
     check("gym_session_duration_positive", sql`${t.durationMin} > 0`),
     check("gym_session_quality_range", sql`${t.quality} between 1 and 5`),
   ],
