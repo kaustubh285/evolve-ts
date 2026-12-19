@@ -185,6 +185,19 @@ Status: done. Merged PR #33, live 19 Dec 2026. T3 was marked done the same day: 
 - Not covered: the endpoint's success path end to end (it needs a real GitHub token). The token rules have unit tests; the first manual run after setup is the real test.
 - Checked: 110 unit tests (15 new: token rules, names, ranking, picks, the mapping edit, the daily window, escaping), the auth surface check (92, 4 new for the endpoint), the MCP check (51). The shortlist was checked against the real free-exercise-db (887 entries): the right match was in the top 5 for all nine sample names.
 
+## T5: D-Terra skip reasons (evolve, 19 Dec 2026)
+
+Status: done, PR #42.
+
+- **Flow.** `submitSession` now also returns `needsReason`: the skipped items with no reason, worked out after submit resolves the statuses, so finishing with no checked sets counts too. If there are any, the logger opens `/gym/session/$id/review` instead of the day page. The review route's loader re-checks and sends you to the day page when nothing is left to ask, so a stale link or a reload can't show an empty review.
+- **Its own page, not nested in the logger.** The file is `session/$id_.review.tsx`: the trailing underscore keeps it out of the logger's route, which has no `<Outlet>`.
+- **"Done" with blanks.** Unpicked items become `carry_over`, the same as "Skip review", instead of disabling the button. "Skip review" ignores any picks. Every skipped exercise ends up with a reason or a carry over, which is the phase's "Done when".
+- **Values.** `GYM_SKIP_REASONS` in `src/lib/zod-schemas/gym.ts`. `skip_reason` stays plain text (no enum, no migration); writes are zod-checked. Unknown text (none today) shows as is.
+- **`saveSkipReasons`** accepts only items in that session that are skipped, all or nothing. Un-skipping already cleared the reason (T2), so finishing again asks only about skips that lost theirs.
+- **Coach.** `gym_get_workout_history` already returned `skipReason`. Its description now lists the values and says carry over means plan it again soon, not a failure.
+- Checked: lint, typecheck, 138 unit tests (10 new: which items need a reason, carry over for blanks, the values and labels), the auth surface check (96, the new server function included) against a local production build on a throwaway database. Browser run on the dev server with a throwaway account: finish with one exercise skipped and one left unchecked, the review asks about both and not the done one; one chip and one blank give "equipment busy" and "carry over" on the day page and in the logger; "Done editing" with every reason set goes straight to the day page; after un-skipping and skipping one again, the review asks only about that one; "Skip review" ignores a pick and writes carry over.
+- Not checked on the phone yet.
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.

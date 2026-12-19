@@ -27,12 +27,13 @@ import {
   durationMinutes,
   fitsTrackingType,
   type LastTime,
+  needsSkipReason,
   resolveItemStatus,
   type SetValues,
   type Target,
   targetsFrom,
 } from "#/lib/gym/logger";
-import type { GymItemStatus } from "#/lib/zod-schemas/gym";
+import type { GymItemStatus, GymSkipReason } from "#/lib/zod-schemas/gym";
 
 type Q = Tx | typeof db;
 
@@ -640,16 +641,22 @@ export async function updateSession(
  * Finishes a session: each planned or added item becomes done (or added) when it has a
  * finished set, skipped when it has none (lib/gym/logger.ts resolveItemStatus).
  * Submitting again after editing a finished session re-checks the items and keeps the
- * first submit time and duration.
+ * first submit time and duration. needsReason: the skipped items with no reason yet, which
+ * the review screen asks about (T5).
  */
 export async function submitSession(tx: Tx, userId: string, id: string) {
   const session = await ownedSession(tx, userId, id);
   const items = await tx
-    .select({ id: gymSessionItem.id, status: gymSessionItem.status })
+    .select({
+      id: gymSessionItem.id,
+      status: gymSessionItem.status,
+      skipReason: gymSessionItem.skipReason,
+    })
     .from(gymSessionItem)
     .where(
       and(eq(gymSessionItem.sessionId, id), isNull(gymSessionItem.deletedAt)),
-    );
+    )
+    .orderBy(asc(gymSessionItem.position));
   const counts = items.length
     ? await tx
         .select({ itemId: gymSet.itemId, n: count() })
@@ -667,6 +674,7 @@ export async function submitSession(tx: Tx, userId: string, id: string) {
         .groupBy(gymSet.itemId)
     : [];
   const finished = new Map(counts.map((c) => [c.itemId, c.n]));
+  const needsReason: string[] = [];
   for (const item of items) {
     const status = resolveItemStatus(item.status, finished.get(item.id) ?? 0);
     if (status !== item.status)
@@ -674,6 +682,8 @@ export async function submitSession(tx: Tx, userId: string, id: string) {
         .update(gymSessionItem)
         .set({ status })
         .where(eq(gymSessionItem.id, item.id));
+    if (needsSkipReason({ status, skipReason: item.skipReason }))
+      needsReason.push(item.id);
   }
 
   if (session.status !== "submitted") {
@@ -688,7 +698,46 @@ export async function submitSession(tx: Tx, userId: string, id: string) {
       })
       .where(eq(gymSession.id, id));
   }
-  return { id };
+  return { id, needsReason };
+}
+
+/**
+ * The review screen's answers (T5): a reason, or carry_over, for skipped exercises of one
+ * session. Every item must be in that session and skipped, or nothing is saved. Sets
+ * state, so sending it twice changes nothing.
+ */
+export async function saveSkipReasons(
+  tx: Tx,
+  userId: string,
+  input: {
+    sessionId: string;
+    reasons: { itemId: string; reason: GymSkipReason }[];
+  },
+) {
+  await ownedSession(tx, userId, input.sessionId);
+  if (!input.reasons.length) return { id: input.sessionId };
+  const ids = input.reasons.map((r) => r.itemId);
+  const skipped = await tx
+    .select({ id: gymSessionItem.id })
+    .from(gymSessionItem)
+    .where(
+      and(
+        inArray(gymSessionItem.id, ids),
+        eq(gymSessionItem.sessionId, input.sessionId),
+        eq(gymSessionItem.status, "skipped"),
+        isNull(gymSessionItem.deletedAt),
+      ),
+    );
+  if (skipped.length !== new Set(ids).size)
+    throw new Error(
+      "Some of those exercises aren't skipped in this workout. Reload and try again.",
+    );
+  for (const r of input.reasons)
+    await tx
+      .update(gymSessionItem)
+      .set({ skipReason: r.reason })
+      .where(eq(gymSessionItem.id, r.itemId));
+  return { id: input.sessionId };
 }
 
 /** Soft delete. Its items and sets are only ever read through it. */

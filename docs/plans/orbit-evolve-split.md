@@ -1,16 +1,18 @@
 # Orbit + Evolve: plan
 
-Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 done; T4 and cardio trends deferred; T5 is skip reasons only, planned).
+Status: **final, in progress**. Last updated: 19 Dec 2026 (T3 and T5 done; T4 and cardio trends deferred; R1 next).
 
 This file is the single source of truth. Work one phase at a time. At the end of each phase, update the tracker and the "Done when" notes in the same PR.
 
 ## Resume here
 
-For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 is done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
+For a fresh Claude Code session or a new machine. State on 19 Dec 2026: T3 and T5 are done. Evolve is public and locked down (T3a), and Claude on the phone writes D-Terra drafts through the MCP connector (T3b). This repo is public: production details (domain, Neon and Railway projects, emails) are kept privately, never in this repo.
 
-### Next: T5
+### Next: R1
 
-Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. T5 is now skip reasons only (cardio trends deferred: not enough cardio logged yet). Its plan is written below and not started.
+Decided 19 Dec 2026: Evolve first, until it's stable. Orbit's phases (O4, M2) wait. T4 (D-Terra offline) is deferred: the gym has wifi, and offline may later become "the whole app local first" instead of D-Terra only. Its scoping notes (IndexedDB or TanStack DB, a hand-written service worker, two PRs) are in the T4 section. Cardio trends (once part of T5) are deferred too: not enough cardio logged yet.
+
+T5 finished on 19 Dec 2026 (skip reasons only, PR #42): after "Finish workout", D-Terra asks why each skipped exercise was skipped, and anything not answered is marked carry over. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026). Next is R1 (reports via MCP), which has no detailed plan yet.
 
 T3 finished on 19 Dec 2026. Claude on the phone built a workout, then replaced it with a new plan, and the draft had the right targets and the coach's reasoning. What merged on the way: T3b (PR #33); the coach adds exercises that aren't in the library (#34); a daily Action fills in new exercises' details through a PR (#35, [docs/exercise-details.md](../exercise-details.md)); quick-entry evals in CI (#37); the workout reasoning note, rename, merge and delete in the library, CIMD only (#39); a clearer error for a missing note (#40). Notes for each in the [log](log.md).
 
@@ -66,7 +68,7 @@ Evolve's existing natural-language assistant stays as it is for now. It becomes 
 | T2. D-Terra logger (online)                          | evolve               | merged PR #20       |
 | T3. Evolve public + D-Terra coach via MCP            | evolve               | done, PRs #21, #33  |
 | T4. D-Terra offline (PWA + local persistence)        | evolve               | deferred            |
-| T5. D-Terra post-workout skip reasons                | evolve               | planned             |
+| T5. D-Terra post-workout skip reasons                | evolve               | done, PR #42        |
 | R1. Evolve reports via MCP                           | evolve               | not started         |
 | L1. D-Luna quests in Evolve                          | evolve (reads orbit) | not started         |
 | S2. "Days left for" countdowns in D-Sol              | evolve (reads orbit) | not started         |
@@ -95,7 +97,7 @@ Next steps, in order:
 4. ~~T2~~ merged, PR #20. Notes in the [log](log.md#t2-d-terra-logger-online-first-evolve). The real gym session is not blocking: build continues, and bugs found at the gym get fixed as they come up.
 5. ~~T3~~ done 19 Dec 2026: T3a (public, locked down) PR #21, T3b (MCP coach) PR #33, follow-ups #34, #35, #39 and #40.
 6. ~~T4~~ deferred 19 Dec 2026 (gym has wifi; maybe the whole app local first, later)
-7. T5 (skip reasons only; cardio trends deferred)
+7. ~~T5~~ done 19 Dec 2026, PR #42 (skip reasons only; cardio trends deferred)
 8. R1
 9. L1
 10. S2
@@ -331,6 +333,8 @@ Scoped down on 19 Dec 2026 to skip reasons only. One PR, about 3 hours.
 - Checks: unit tests for the values and which items need a reason; the auth surface check for the new server function; a browser run (finish with skips, pick a chip, "Skip review" marks the rest carry over).
 
 **Done when:** skipped exercises always end up with a reason or an explicit carry-over.
+
+Status: done (19 Dec 2026), PR #42. The review is its own page (`/gym/session/$id/review`). "Done" marks anything left unpicked carry over, so there's no dead end. The reason shows on the logger's skipped card and in the session summaries (day page, history, D-Sol). Changing a reason later means un-skip, skip and finish again. Notes in the [log](log.md#t5-d-terra-skip-reasons-evolve-19-dec-2026).
 
 Already covered, nothing to build: cardio targets are last time's numbers with no auto-progression ("Repeat" copies them), and new exercises get their details from the exercise-details Action (PR #35).
 

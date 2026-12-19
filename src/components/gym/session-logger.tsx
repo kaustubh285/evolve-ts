@@ -42,7 +42,7 @@ import {
   type Target,
   valuesToInputs,
 } from "#/lib/gym/logger";
-import type { GymTrackingType } from "#/lib/zod-schemas/gym";
+import { type GymTrackingType, skipReasonLabel } from "#/lib/zod-schemas/gym";
 import {
   addItem,
   addSet,
@@ -296,8 +296,11 @@ export function SessionLogger(props: SessionLoggerProps) {
     setFinishing(true);
     try {
       await drain();
-      await submitSession({ data: { id: session.id } });
-      navigate({ to: "/gym/$date", params: { date: session.date } });
+      const { needsReason } = await submitSession({ data: { id: session.id } });
+      // Skipped exercises with no reason yet: ask why (T5) before the day page.
+      if (needsReason.length)
+        navigate({ to: "/gym/session/$id/review", params: { id: session.id } });
+      else navigate({ to: "/gym/$date", params: { date: session.date } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't finish the session");
       setFinishing(false);
@@ -490,7 +493,7 @@ function ItemCard({
             </Text>
             <Text size="sm" c="dimmed">
               {item.status === "skipped"
-                ? "Skipped"
+                ? `Skipped${item.skipReason ? ` · ${skipReasonLabel(item.skipReason)}` : ""}`
                 : `Swapped${replacedBy ? ` for ${replacedBy.exercise.name}` : ""}`}
             </Text>
           </div>

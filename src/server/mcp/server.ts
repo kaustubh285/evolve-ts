@@ -72,7 +72,7 @@ export function buildServer(userId: string) {
     {
       title: "D-Terra workout history",
       description:
-        "My D-Terra workouts between two dates (YYYY-MM-DD, at most 90 days apart), oldest first: the coach's reasoning for the workout (coachNote), my own notes, each exercise's status (done, skipped, swapped, added, planned), skip reason, coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises. At most the newest 60 sessions: if there were more, truncated is true; ask again with a shorter range.",
+        "My D-Terra workouts between two dates (YYYY-MM-DD, at most 90 days apart), oldest first: the coach's reasoning for the workout (coachNote), my own notes, each exercise's status (done, skipped, swapped, added, planned), skip reason (for skipped ones, asked after the workout: equipment_busy, short_on_time, pain, unwell, other, or carry_over when not answered, which means plan it again soon, not a failure; null for older workouts), coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises. At most the newest 60 sessions: if there were more, truncated is true; ask again with a shorter range.",
       inputSchema: historyInput,
       annotations: READ,
     },

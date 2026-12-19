@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  GYM_SKIP_REASON_CHIPS,
+  saveSkipReasonsInput,
+  skipReasonLabel,
+} from "#/lib/zod-schemas/gym";
+import {
   acceptTarget,
   canComplete,
   durationMinutes,
@@ -8,7 +13,9 @@ import {
   formatSet,
   inputsToValues,
   NO_TARGET,
+  needsSkipReason,
   resolveItemStatus,
+  reviewAnswers,
   summarizeSets,
   targetsFrom,
   valuesToInputs,
@@ -112,6 +119,88 @@ describe("resolveItemStatus", () => {
     assert.equal(resolveItemStatus("skipped", 3), "skipped");
     assert.equal(resolveItemStatus("swapped", 1), "swapped");
     assert.equal(resolveItemStatus("done", 0), "done");
+  });
+});
+
+describe("needsSkipReason", () => {
+  it("asks about skipped items with no reason", () => {
+    assert.equal(
+      needsSkipReason({ status: "skipped", skipReason: null }),
+      true,
+    );
+  });
+
+  it("not once there's a reason, carry over included", () => {
+    assert.equal(
+      needsSkipReason({ status: "skipped", skipReason: "pain" }),
+      false,
+    );
+    assert.equal(
+      needsSkipReason({ status: "skipped", skipReason: "carry_over" }),
+      false,
+    );
+  });
+
+  it("never for done, added, swapped or planned items", () => {
+    for (const status of ["done", "added", "swapped", "planned"] as const)
+      assert.equal(needsSkipReason({ status, skipReason: null }), false);
+  });
+
+  it("finishing with no checked sets makes an item need one", () => {
+    const status = resolveItemStatus("planned", 0);
+    assert.equal(needsSkipReason({ status, skipReason: null }), true);
+  });
+});
+
+describe("reviewAnswers", () => {
+  it("keeps picks and carries over the rest", () => {
+    assert.deepEqual(reviewAnswers(["a", "b", "c"], { b: "equipment_busy" }), [
+      { itemId: "a", reason: "carry_over" },
+      { itemId: "b", reason: "equipment_busy" },
+      { itemId: "c", reason: "carry_over" },
+    ]);
+  });
+
+  it("nothing picked (Skip review): all carry over", () => {
+    assert.deepEqual(reviewAnswers(["a"], {}), [
+      { itemId: "a", reason: "carry_over" },
+    ]);
+  });
+});
+
+describe("skip reasons", () => {
+  const id = "0b9c2a4e-5d3f-4a1b-8c7d-6e5f4a3b2c1d";
+
+  it("chips are the five reasons, not carry over", () => {
+    assert.deepEqual(
+      [...GYM_SKIP_REASON_CHIPS],
+      ["equipment_busy", "short_on_time", "pain", "unwell", "other"],
+    );
+  });
+
+  it("accepts every value, carry over included", () => {
+    const ok = saveSkipReasonsInput.safeParse({
+      sessionId: id,
+      reasons: [
+        { itemId: id, reason: "carry_over" },
+        { itemId: id, reason: "short_on_time" },
+      ],
+    });
+    assert.equal(ok.success, true);
+  });
+
+  it("rejects an unknown reason", () => {
+    const bad = saveSkipReasonsInput.safeParse({
+      sessionId: id,
+      reasons: [{ itemId: id, reason: "lazy" }],
+    });
+    assert.equal(bad.success, false);
+  });
+
+  it("labels", () => {
+    assert.equal(skipReasonLabel("equipment_busy"), "Equipment busy");
+    assert.equal(skipReasonLabel("carry_over"), "Carry over");
+    assert.equal(skipReasonLabel("written by hand"), "written by hand");
   });
 });
 
