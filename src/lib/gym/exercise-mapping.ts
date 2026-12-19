@@ -115,9 +115,14 @@ export const EXERCISE_MAPPING: Record<string, ExerciseMapping> = {
       "Lower slowly to full arm extension without dropping or swinging.",
     ],
   },
+  // Outdoors. free-exercise-db only has treadmill and trail running, neither the same.
   Running: {
     trackingType: "distance_time",
-    freeExerciseDbId: "Trail_Running_Walking",
+    instructions: [
+      "Warm up with 5 minutes of brisk walking or very easy jogging.",
+      "Run at a pace where you can still talk in short sentences, landing softly with your feet under your hips.",
+      "Finish with a few minutes of walking, then stretch your calves, hamstrings and quads.",
+    ],
   },
   "Seated Overhead Press (Dumbbell)": {
     trackingType: "weight_reps",
