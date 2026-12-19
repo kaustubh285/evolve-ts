@@ -6,18 +6,34 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore
     groups:
       # One PR for all minor and patch bumps; majors each get their own.
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Types must match the Node version in production (the Dockerfile's base
+      # image). Bump this major by hand, together with the image.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore
+    ignore:
+      # Dependabot offers odd-numbered Node releases, which never get long-term
+      # support. Move to the next even (LTS) major by hand, with @types/node.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore
