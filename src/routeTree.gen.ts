@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
+import { Route as AuthedReportRouteImport } from './routes/_authed/report'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as AuthedCheckInIndexRouteImport } from './routes/_authed/check-in/index'
@@ -54,6 +55,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
 const AuthedAccountRoute = AuthedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedReportRoute = AuthedReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => AuthedRoute,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/account': typeof AuthedAccountRoute
+  '/report': typeof AuthedReportRoute
   '/api/mcp': typeof ApiMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/check-in/$date': typeof AuthedCheckInDateRoute
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/account': typeof AuthedAccountRoute
+  '/report': typeof AuthedReportRoute
   '/api/mcp': typeof ApiMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/': typeof AuthedIndexRoute
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authed/account': typeof AuthedAccountRoute
+  '/_authed/report': typeof AuthedReportRoute
   '/api/mcp': typeof ApiMcpRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_authed/': typeof AuthedIndexRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/.well-known/$'
     | '/account'
+    | '/report'
     | '/api/mcp'
     | '/oauth/consent'
     | '/check-in/$date'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/.well-known/$'
     | '/account'
+    | '/report'
     | '/api/mcp'
     | '/oauth/consent'
     | '/'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/.well-known/$'
     | '/_authed/account'
+    | '/_authed/report'
     | '/api/mcp'
     | '/oauth/consent'
     | '/_authed/'
@@ -332,6 +344,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthedAccountRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/report': {
+      id: '/_authed/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof AuthedReportRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/api/mcp': {
@@ -458,6 +477,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedAccountRoute: typeof AuthedAccountRoute
+  AuthedReportRoute: typeof AuthedReportRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCheckInDateRoute: typeof AuthedCheckInDateRoute
   AuthedGymDateRoute: typeof AuthedGymDateRoute
@@ -476,6 +496,7 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountRoute: AuthedAccountRoute,
+  AuthedReportRoute: AuthedReportRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCheckInDateRoute: AuthedCheckInDateRoute,
   AuthedGymDateRoute: AuthedGymDateRoute,

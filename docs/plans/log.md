@@ -198,6 +198,24 @@ Status: done, merged PR #42.
 - Checked: lint, typecheck, 138 unit tests (10 new: which items need a reason, carry over for blanks, the values and labels), the auth surface check (96, the new server function included) against a local production build on a throwaway database. Browser run on the dev server with a throwaway account: finish with one exercise skipped and one left unchecked, the review asks about both and not the done one; one chip and one blank give "equipment busy" and "carry over" on the day page and in the logger; "Done editing" with every reason set goes straight to the day page; after un-skipping and skipping one again, the review asks only about that one; "Skip review" ignores a pick and writes carry over.
 - Not checked on the phone yet.
 
+## R1: Evolve report export, JSON (evolve, Dec 19, 2026)
+
+Status: done, PR #43.
+
+- **An export, not an MCP tool** (changed the same day, reasons in the plan): a report only needs to reach Claude now and then, and I share it in a chat myself.
+- **Where:** `/report`, from the user menu ("Export a report"). Start and end date pickers (the last 30 days by default, at most 366), two opt-in boxes (what I ate; health events and medication), **Download** and **Copy**. Built on request, never stored.
+- **Built from D-Sol's `daysInRange`**, so the report counts days the same way D-Sol does (filled, marked skipped, nothing logged). `src/lib/report.ts` is pure: days in, report out.
+- **What's in it:** coverage; sleep (nights, average/min/max hours, quality, average bedtime and wake-up); food (meals by slot, protein score 0 to 3 over days with meals, days with protein per slot); steps and weight; workouts (finished only: totals, skips by reason, first and last time and average RPE per exercise, one line per workout); health (opt-in: events with severity and hours, counts by type, medication doses); one row per week. Averages skip days with nothing logged, and a `readme` in the file says so.
+- **Never in it:** free-text notes (check-in, health event, medication), expenses, drafts and workouts still in progress. Water isn't included: nothing in the app fills it in.
+- **Bedtime across midnight:** averaged with times before noon counted as the next day, so 23:30 and 00:30 average to 00:00, not 12:00.
+- **Copy on the iPhone:** Safari only allows a clipboard write that starts during the tap, so Copy hands the clipboard a promise of the text (`ClipboardItem`) instead of awaiting the report first. Falls back to `writeText` elsewhere.
+- **Lifting lines include reps and effort.** D-Terra's card line ("3 sets · top 25 kg") hides reps and RPE, so 25 kg for 5 can't be told from 25 kg for 12. The report uses its own `describeSets`: "2×12 @ 25 kg, 1×8 @ 27.5 kg · RPE 7.5" (identical sets grouped, RPE averaged over sets that have one). Cardio keeps the totals. D-Terra's cards are unchanged. Found in review.
+- **Medication names are stored lowercase** (trimmed, inner spaces collapsed), so "Ibuprofen", "ibuprofen" and " IBUPROFEN " are one medication. One rule (`medicationName` in `src/lib/zod-schemas/medication.ts`) used by both ways in: the form and quick entry. The dose stays as typed (units vary too much). Older entries aren't rewritten; the report groups them by the same rule. Typos are out of scope. Chosen over "first spelling wins", which is what D-Terra exercise names do.
+- **Download on the iPhone:** the file's temporary link is released a minute after the click, not straight away, since Safari can cancel the download otherwise.
+- **Not done:** the old food text from before patch 0001 (`check_in.meal`) isn't read. The patch has copied it into meal rows wherever it has run.
+- Checked: lint, typecheck, 165 unit tests (27 new: weeks, bedtime averaging, every section, opt-ins off by default, no notes, the 366-day limit, set lines with reps and RPE, medication names from the form and quick entry, grouping older names), the auth surface check (98, the new server function and page included) against a local production build on a throwaway database. Browser run on the dev server with a throwaway account and a seeded week, phone size: the menu opens the page; Download gives the right file name and numbers (a draft left out, a skip reason counted, bedtime 00:00); ticking both boxes and Copy adds meal descriptions and health, with the seeded notes nowhere in the file; picking a start date from the calendar changes the range; a dose typed as "  IBUPROFEN   Gel" in D-Sol's form saved as "ibuprofen gel".
+- Not checked yet: a real Claude chat answering from an export, and Copy on the iPhone.
+
 ## Bugs
 
 Found while using the apps. Each is fixed in a small PR between phases.

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { addDays, dateInZone, zonedDateTime } from "./dates";
 import { isoDate } from "./zod-schemas/common";
 import { MEAL_SLOTS } from "./zod-schemas/meal";
+import { medicationNameField } from "./zod-schemas/medication";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:mm, 24-hour");
 
@@ -89,7 +90,7 @@ export const resolvedQuickEntry = z.discriminatedUnion("kind", [
     kind: z.literal("medication"),
     date: isoDate,
     takenAt: z.date().optional(), // only when a time was said
-    name: z.string().trim().min(1).max(100),
+    name: medicationNameField(), // stored lowercase: "cetirizine"
     dose: z.string().trim().min(1).max(50).optional(),
   }),
   z.object({
