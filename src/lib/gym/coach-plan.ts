@@ -108,10 +108,23 @@ const title = z.string().trim().min(1).max(100);
 
 /** The coach's reasoning for the whole workout, shown at the top of the draft. */
 export const MIN_WORKOUT_NOTE = 20;
+/**
+ * The error when the workout note is missing. A chat that loaded the tools before the
+ * note existed sends only the items' notes; "note: expected string" alone made Claude
+ * think the server was broken (19 Dec 2026), so say which note and what goes in it.
+ */
+export const MISSING_WORKOUT_NOTE =
+  "Missing the top-level note: the reasoning for the whole workout (what you looked at and why this plan), at least 20 characters. It's separate from the items' notes, which are per exercise. Add it next to date and items and send the call again.";
+
 const workoutNote = z
-  .string()
+  .string({
+    error: (issue) =>
+      issue.input === undefined ? MISSING_WORKOUT_NOTE : undefined,
+  })
   .trim()
-  .min(MIN_WORKOUT_NOTE)
+  .min(MIN_WORKOUT_NOTE, {
+    error: `The top-level note (the reasoning for the whole workout) needs at least ${MIN_WORKOUT_NOTE} characters: a few sentences on what you looked at and why this plan.`,
+  })
   .max(1500)
   .describe(
     "Why this workout, shown at the top of the draft and returned by gym_get_workout_history (coachNote), so the next plan can build on it: what you looked at (recent sessions, sleep, health events, skipped or carried-over exercises) and what you changed and why. A few sentences.",

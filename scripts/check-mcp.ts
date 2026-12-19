@@ -527,8 +527,8 @@ const unexplained = await call("gym_create_workout", {
   idempotencyKey: `check-${run}-no-note`,
 });
 check(
-  unexplained.isError && unexplained.text.includes("note"),
-  "a draft without the workout note is refused",
+  unexplained.isError && unexplained.text.includes("top-level note"),
+  "a draft without the workout note is refused, saying which note",
   unexplained.text,
 );
 const created = await call("gym_create_workout", plan);

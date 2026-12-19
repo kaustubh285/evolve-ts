@@ -6,6 +6,7 @@ import {
   checkPlan,
   checkRange,
   createWorkoutInput,
+  MISSING_WORKOUT_NOTE,
   newExerciseNames,
   planFingerprint,
   updateWorkoutInput,
@@ -315,5 +316,15 @@ describe("updateWorkoutInput", () => {
   it("needs the workout note again, for the new plan", () => {
     const { note: _note, ...noNote } = base;
     assert.equal(updateWorkoutInput.safeParse(noNote).success, false);
+  });
+  it("says which note is missing, so a chat with old tool definitions can fix its call", () => {
+    const { note: _note, ...noNote } = base;
+    const result = updateWorkoutInput.safeParse(noNote);
+    assert.deepEqual(
+      result.error?.issues.map((i) => [i.path.join("."), i.message]),
+      [["note", MISSING_WORKOUT_NOTE]],
+    );
+    const short = updateWorkoutInput.safeParse({ ...base, note: "fine" });
+    assert.match(short.error?.issues[0]?.message ?? "", /whole workout/);
   });
 });
