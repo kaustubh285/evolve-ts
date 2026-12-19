@@ -93,6 +93,16 @@ export async function pruneUnapprovedClients() {
   return gone.length;
 }
 
+/** Whether an app with this client id has registered already (approved or not). */
+export async function isRegistered(clientId: string) {
+  const [row] = await db
+    .select({ id: oauthClient.id })
+    .from(oauthClient)
+    .where(eq(oauthClient.clientId, clientId))
+    .limit(1);
+  return !!row;
+}
+
 /** Unapproved apps registered in the last day. */
 export async function recentUnapprovedClients() {
   const dayAgo = new Date(Date.now() - 24 * 60 * 60_000);

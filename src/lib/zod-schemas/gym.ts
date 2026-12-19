@@ -106,6 +106,15 @@ export const updateSessionInput = z.object({
   quality: optionalInt(1, 5).optional(),
 });
 
+/** Rename in the library; mergeInto confirms merging into the exercise with that id. */
+export const renameExerciseInput = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1, "Name is required").max(100),
+  mergeInto: z.uuid().optional(),
+});
+
+export const deleteExerciseInput = z.object({ id: z.uuid() });
+
 export const createExerciseInput = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1, "Name is required").max(100),

@@ -24,7 +24,10 @@ export const coachSetTarget = z
       .max(4 * 60 * 60)
       .optional(),
   })
-  .strict();
+  .strict()
+  .describe(
+    "Today's target for this set. D-Terra shows it in the set's boxes, and one tap logs it as done, so it's the number to do, not a floor: if the note says to aim for 14 reps, reps is 14.",
+  );
 export type CoachSetTarget = z.infer<typeof coachSetTarget>;
 
 /** An exercise that isn't in the library yet: created when the draft is saved. */
@@ -51,7 +54,14 @@ export const coachItem = z
     /** Or one that isn't in the library yet. Exactly one of the two. */
     newExercise: newExercise.optional(),
     /** Why this exercise and these numbers, shown under the exercise in D-Terra. */
-    note: z.string().trim().max(500).optional(),
+    note: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .describe(
+        "Why this exercise and these numbers, shown under it in D-Terra. Must agree with the set targets.",
+      ),
     /** One entry per set, in order. */
     sets: z.array(coachSetTarget).min(1).max(10),
   })
@@ -96,11 +106,23 @@ const items = z
   });
 const title = z.string().trim().min(1).max(100);
 
+/** The coach's reasoning for the whole workout, shown at the top of the draft. */
+export const MIN_WORKOUT_NOTE = 20;
+const workoutNote = z
+  .string()
+  .trim()
+  .min(MIN_WORKOUT_NOTE)
+  .max(1500)
+  .describe(
+    "Why this workout, shown at the top of the draft and returned by gym_get_workout_history (coachNote), so the next plan can build on it: what you looked at (recent sessions, sleep, health events, skipped or carried-over exercises) and what you changed and why. A few sentences.",
+  );
+
 export const createWorkoutInput = z.object({
   date: isoDate,
   /** The same key twice returns the first call's session instead of a second one. */
   idempotencyKey: z.string().trim().min(8).max(100),
   title: title.optional(),
+  note: workoutNote,
   items,
 });
 export type CreateWorkoutInput = z.infer<typeof createWorkoutInput>;
@@ -109,6 +131,8 @@ export const updateWorkoutInput = z.object({
   sessionId: z.uuid(),
   /** A new title, or null to remove it. Left out: unchanged. */
   title: title.nullable().optional(),
+  /** The reasoning for the new plan: it replaces the old one, like the items. */
+  note: workoutNote,
   /** The whole new plan: it replaces the draft's exercises and sets. */
   items,
 });

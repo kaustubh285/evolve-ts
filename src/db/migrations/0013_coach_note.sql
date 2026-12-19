@@ -1,0 +1,1 @@
+ALTER TABLE "gym_session" ADD COLUMN "coach_note" text;

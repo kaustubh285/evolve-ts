@@ -1,5 +1,7 @@
 import {
+  Alert,
   Badge,
+  Button,
   Card,
   Group,
   List,
@@ -10,15 +12,24 @@ import {
   TextInput,
   UnstyledButton,
 } from "@mantine/core";
-import { createFileRoute, linkOptions } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import {
+  createFileRoute,
+  linkOptions,
+  useRouter,
+} from "@tanstack/react-router";
+import { Pencil, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ExerciseImages } from "#/components/gym/exercise-images";
 import { PageWrapper } from "#/components/page-wrapper";
 import { trackingTypeLabel } from "#/lib/zod-schemas/gym";
-import { listExercises } from "#/server/gym.functions";
+import {
+  deleteExercise,
+  listExercises,
+  renameExercise,
+} from "#/server/gym.functions";
 
-// D-Terra (UI name) exercise library. Read-only: new exercises are made from the logger.
+// D-Terra (UI name) exercise library. New exercises are made from the logger (or by the
+// coach); here they can be renamed, merged (renamed to another one's name) or deleted.
 export const Route = createFileRoute("/_authed/gym/library")({
   component: RouteComponent,
   loader: () => listExercises(),
@@ -95,13 +106,26 @@ function RouteComponent() {
         title={open?.name}
         size="lg"
       >
-        {open && <ExerciseDetail exercise={open} />}
+        {open && (
+          <ExerciseDetail
+            key={open.id}
+            exercise={open}
+            onGone={() => setOpenId(null)}
+          />
+        )}
       </Modal>
     </PageWrapper>
   );
 }
 
-function ExerciseDetail({ exercise }: { exercise: Exercise }) {
+function ExerciseDetail({
+  exercise,
+  onGone,
+}: {
+  exercise: Exercise;
+  /** Merged away or deleted: close the modal. */
+  onGone: () => void;
+}) {
   return (
     <Stack gap="md">
       <ExerciseImages name={exercise.name} images={exercise.images} />
@@ -124,6 +148,164 @@ function ExerciseDetail({ exercise }: { exercise: Exercise }) {
       {exercise.source === "imported" && (
         <Text size="xs" c="dimmed">
           Instructions and images from free-exercise-db (public domain).
+        </Text>
+      )}
+      <ExerciseEdits exercise={exercise} onGone={onGone} />
+    </Stack>
+  );
+}
+
+type Merge = { into: { id: string; name: string }; uses: number };
+
+/** Rename (or merge, when the name is taken) and delete. Not for catalog exercises. */
+function ExerciseEdits({
+  exercise,
+  onGone,
+}: {
+  exercise: Exercise;
+  onGone: () => void;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"idle" | "rename" | "delete">("idle");
+  const [name, setName] = useState(exercise.name);
+  const [merge, setMerge] = useState<Merge | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (exercise.inCatalog)
+    return (
+      <Text size="xs" c="dimmed">
+        From the exercise catalog: rename or delete it in exercise-mapping.ts.
+      </Text>
+    );
+
+  async function act(work: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const reset = () => {
+    setMode("idle");
+    setMerge(null);
+    setError(null);
+    setName(exercise.name);
+  };
+
+  const rename = (mergeInto?: string) =>
+    act(async () => {
+      const r = await renameExercise({
+        data: { id: exercise.id, name, mergeInto },
+      });
+      if (r.kind === "refused") return setError(r.message);
+      if (r.kind === "confirm-merge") return setMerge(r);
+      await router.invalidate();
+      if (r.kind === "merged") onGone();
+      else reset();
+    });
+
+  const remove = () =>
+    act(async () => {
+      const r = await deleteExercise({ data: { id: exercise.id } });
+      if (r.kind === "refused") return setError(r.message);
+      await router.invalidate();
+      onGone();
+    });
+
+  return (
+    <Stack gap="xs">
+      {mode === "idle" && (
+        <Group gap="xs">
+          <Button
+            variant="light"
+            size="xs"
+            leftSection={<Pencil size={14} />}
+            onClick={() => setMode("rename")}
+          >
+            Rename
+          </Button>
+          <Button
+            variant="subtle"
+            color="red"
+            size="xs"
+            leftSection={<Trash2 size={14} />}
+            onClick={() => setMode("delete")}
+          >
+            Delete
+          </Button>
+        </Group>
+      )}
+
+      {mode === "rename" && !merge && (
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <TextInput
+            label="New name"
+            value={name}
+            onChange={(e) => setName(e.currentTarget.value)}
+            maxLength={100}
+            style={{ flex: 1 }}
+            data-autofocus
+          />
+          <Button
+            onClick={() => rename()}
+            loading={busy}
+            disabled={!name.trim() || name.trim() === exercise.name}
+          >
+            Save
+          </Button>
+          <Button variant="default" onClick={reset} disabled={busy}>
+            Cancel
+          </Button>
+        </Group>
+      )}
+
+      {merge && (
+        <Alert variant="light" color="yellow" title="Merge?">
+          <Stack gap="xs">
+            <Text size="sm">
+              "{merge.into.name}" is already in the library. Merge "
+              {exercise.name}" into it? Its {merge.uses} workout
+              {merge.uses === 1 ? "" : "s"} move to "{merge.into.name}", and "
+              {exercise.name}" is removed.
+            </Text>
+            <Group gap="xs">
+              <Button
+                color="yellow"
+                onClick={() => rename(merge.into.id)}
+                loading={busy}
+              >
+                Merge
+              </Button>
+              <Button variant="default" onClick={reset} disabled={busy}>
+                Cancel
+              </Button>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
+
+      {mode === "delete" && (
+        <Alert variant="light" color="red" title={`Delete "${exercise.name}"?`}>
+          <Group gap="xs">
+            <Button color="red" onClick={remove} loading={busy}>
+              Delete
+            </Button>
+            <Button variant="default" onClick={reset} disabled={busy}>
+              Cancel
+            </Button>
+          </Group>
+        </Alert>
+      )}
+
+      {error && (
+        <Text size="sm" c="red">
+          {error}
         </Text>
       )}
     </Stack>

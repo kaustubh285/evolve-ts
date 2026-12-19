@@ -72,7 +72,7 @@ export function buildServer(userId: string) {
     {
       title: "D-Terra workout history",
       description:
-        "My D-Terra workouts between two dates (YYYY-MM-DD, at most 90 days apart), oldest first: each exercise's status (done, skipped, swapped, added, planned), skip reason, coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises. At most the newest 60 sessions: if there were more, truncated is true; ask again with a shorter range.",
+        "My D-Terra workouts between two dates (YYYY-MM-DD, at most 90 days apart), oldest first: the coach's reasoning for the workout (coachNote), my own notes, each exercise's status (done, skipped, swapped, added, planned), skip reason, coach note, and every set's target and actual numbers (weightKg, reps, distanceM, durationSec, RPE 1-10). Drafts are included with status 'draft'. Optionally only some exercises. At most the newest 60 sessions: if there were more, truncated is true; ask again with a shorter range.",
       inputSchema: historyInput,
       annotations: READ,
     },
@@ -96,7 +96,7 @@ export function buildServer(userId: string) {
     {
       title: "Write a D-Terra workout draft",
       description:
-        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. Each item is an exercise (exerciseId from gym_list_exercises, or newExercise), a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Send a new idempotencyKey (for example a UUID) per workout and reuse it only to retry the exact same call, so a retry never makes a second workout. Reusing a key with a different plan is refused and saves nothing. One coach draft per date: if one exists, use gym_update_workout. An exercise not in the library can be added with newExercise (see its description, at most 10 per call); newExercises in the answer says which were added and which matched.",
+        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. note is your reasoning for the whole workout (required), shown at the top of the draft. Each item is an exercise (exerciseId from gym_list_exercises, or newExercise), a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Targets are what I'll do: D-Terra shows them in the set's boxes and one tap logs them, so they must match the notes. Send a new idempotencyKey (for example a UUID) per workout and reuse it only to retry the exact same call, so a retry never makes a second workout. Reusing a key with a different plan is refused and saves nothing. One coach draft per date: if one exists, use gym_update_workout. An exercise not in the library can be added with newExercise (see its description, at most 10 per call); newExercises in the answer says which were added and which matched.",
       inputSchema: createWorkoutInput,
       annotations: WRITE,
     },
@@ -108,7 +108,7 @@ export function buildServer(userId: string) {
     {
       title: "Change a D-Terra workout draft",
       description:
-        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change. Items take exerciseId or newExercise, as in gym_create_workout. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
+        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change, and the workout note again, updated for the new plan. Items take exerciseId or newExercise, as in gym_create_workout. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
       inputSchema: updateWorkoutInput,
       annotations: WRITE,
     },

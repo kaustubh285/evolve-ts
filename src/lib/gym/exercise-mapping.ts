@@ -107,7 +107,7 @@ export const EXERCISE_MAPPING: Record<string, ExerciseMapping> = {
   },
 
   // Added by the exercise-details Action (2026-12-19). Check the images in its PR.
-  "Chin up ((Assisted))": {
+  "Chin Up (Assisted)": {
     trackingType: "weight_reps",
     instructions: [
       "Set the assist machine or band so you can do controlled reps, then grip the bar underhand about shoulder-width.",

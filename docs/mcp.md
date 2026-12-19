@@ -21,12 +21,14 @@ Coach notes show in D-Terra under the exercise name ("Coach: ...").
 - Tokens last an hour; the refresh token keeps the connector working. **Account and security → Connected apps → Disconnect** stops it at once, even a token that hasn't expired.
 - Tools run as the token's user. Ids from another user's data are refused as unknown.
 - The OAuth endpoints are in the allowlist (`src/lib/auth-routes.ts`) with their reasons; the rest of Better Auth's OAuth admin endpoints answer `404`.
-- Registration is open (dynamic client registration and client ID metadata documents), because how Claude registers isn't documented. A registered app gets nothing without the steps above. Apps never approved are deleted after a day, and registration pauses (with an ntfy alert) while 200 or more unapproved ones from the last day are waiting.
-- An app's name is whatever it registered with, so a fake one can call itself "Claude". The consent page leads with where the code goes (Claude's own address); that's the part to check. Once Claude is connected, check `oauth_client.client_discovery_id`: if Claude used CIMD, dynamic registration can be turned off (`allowDynamicClientRegistration` in `src/lib/auth.ts`).
+- Apps register with a client ID metadata document (CIMD): the client id is an HTTPS address of a document the app hosts, and Evolve reads it on the first authorize request. Claude does this (`oauth_client.client_discovery_id` is `cimd`, checked 19 Dec 2026), so dynamic client registration is off and `/oauth2/register` answers `404`. A registered app gets nothing without the steps above. Apps never approved are deleted after a day, and new apps are refused (with an ntfy alert) while 200 or more unapproved ones from the last day are waiting; apps already registered still get through.
+- An app's name is whatever its document says, so a fake one can call itself "Claude". The consent page leads with where the code goes (Claude's own address); that's the part to check.
 
 `bun run check:mcp` (CI, "Auth surface" job) runs all of this end to end against a production build: discovery, refusals, the OAuth flow with a two-factor code, every tool, isolation between users, and disconnecting.
 
 ## Testing locally with the MCP Inspector
+
+`bun run check:mcp` covers the whole flow (header of `scripts/check-mcp.ts`). The Inspector registers with dynamic client registration, which is off, so for it: locally (never committed) set `allowDynamicClientRegistration: true` in `src/lib/auth.ts` and add `"POST /oauth2/register"` back to the allowlist in `src/lib/auth-routes.ts`.
 
 1. `bun run dev` (Evolve on `http://localhost:3000`, signed-up local account).
 2. In another terminal: `npx @modelcontextprotocol/inspector`. It opens in the browser.

@@ -90,7 +90,7 @@ await db.query(
 );
 
 // Registrations from two days ago: one never approved (cleaned up by the next
-// registration), one approved (kept).
+// authorize request), one approved (kept).
 async function makeClient(clientId: string, createdAt: string) {
   await db.query(
     `insert into oauth_client (id, client_id, redirect_uris, created_at) values ($1, $2, $3, $4)`,
@@ -185,12 +185,13 @@ const asm = await fetch(
 );
 const asmJson = (await asm.json().catch(() => ({}))) as Record<string, string>;
 check(asm.status === 200, "authorization server metadata", asm.status);
-for (const key of [
-  "authorization_endpoint",
-  "token_endpoint",
-  "registration_endpoint",
-])
+for (const key of ["authorization_endpoint", "token_endpoint"])
   check(!!asmJson[key], `metadata has ${key}`);
+check(
+  !asmJson.registration_endpoint,
+  "metadata offers no dynamic registration (Claude uses CIMD)",
+  asmJson.registration_endpoint,
+);
 
 const other404 = await fetch(`${BASE}/.well-known/something-else`);
 check(other404.status === 404, "other .well-known paths are 404");
@@ -270,21 +271,27 @@ const reg = await post("/api/auth/oauth2/register", {
   client_name: "MCP check",
   redirect_uris: [REDIRECT],
   token_endpoint_auth_method: "none",
-  grant_types: ["authorization_code", "refresh_token"],
-  response_types: ["code"],
 });
-const clientId = String(reg.json.client_id ?? "");
-check(reg.status === 200 || reg.status === 201, "dynamic registration", reg);
-const { rows: clientRows } = await db.query(
-  `select client_id from oauth_client where client_id = any($1)`,
-  [[staleUnapproved, staleApproved]],
+check(reg.status === 404, "dynamic registration is closed", reg);
+
+// The app this check signs in as. Claude's row is made by CIMD (a document at an HTTPS
+// address, which a local check can't host), so this one goes straight into the table
+// with what Claude's has: a public client with PKCE.
+const clientId = `mcp-check-${run}`;
+await db.query(
+  `insert into oauth_client (id, client_id, name, redirect_uris, token_endpoint_auth_method,
+     grant_types, response_types, require_pkce, scopes, created_at, updated_at)
+   values ($1, $2, 'MCP check', $3, 'none', '{authorization_code,refresh_token}', '{code}',
+     true, '{gym,offline_access}', now(), now())`,
+  [randomUUID(), clientId, [REDIRECT]],
 );
-const left = clientRows.map((r) => r.client_id);
-check(
-  !left.includes(staleUnapproved) && left.includes(staleApproved),
-  "registering removes day-old unapproved apps, keeps approved ones",
-  left,
+// ...and linked to the MCP endpoint, as registering links Claude's.
+const linked = await db.query(
+  `insert into oauth_client_resource (id, client_id, resource_id, created_at)
+   select $1, $2, identifier, now() from oauth_resource where identifier = $3`,
+  [randomUUID(), clientId, MCP],
 );
+check(linked.rowCount === 1, "the check's app is linked to the MCP endpoint");
 
 const verifier = randomBytes(32).toString("base64url");
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -309,6 +316,16 @@ check(
   toLogin.status === 302 && loginUrl.pathname === "/login",
   "authorize sends a signed-out browser to /login",
   `${toLogin.status} ${loginUrl}`,
+);
+const { rows: clientRows } = await db.query(
+  `select client_id from oauth_client where client_id = any($1)`,
+  [[staleUnapproved, staleApproved]],
+);
+const left = clientRows.map((r) => r.client_id);
+check(
+  !left.includes(staleUnapproved) && left.includes(staleApproved),
+  "authorize removes day-old unapproved apps, keeps approved ones",
+  left,
 );
 const loginQuery = loginUrl.search.slice(1);
 
@@ -484,10 +501,14 @@ check(
 );
 
 const today = new Date().toISOString().slice(0, 10);
+/** The coach's reasoning for the whole workout: required on create and update. */
+const NOTE =
+  "Two days since the last session and sleep was fine, so same plan.";
 const plan = {
   date: today,
   idempotencyKey: `check-${run}`,
   title: "Upper body",
+  note: "Last week's curls went well (12 reps at 10 kg), so +2.5 kg. Rowing unchanged.",
   items: [
     {
       exerciseId: me.curl,
@@ -500,12 +521,31 @@ const plan = {
     { exerciseId: me.row, sets: [{ distanceM: 2000, durationSec: 480 }] },
   ],
 };
+const { note: _note, ...noNote } = plan;
+const unexplained = await call("gym_create_workout", {
+  ...noNote,
+  idempotencyKey: `check-${run}-no-note`,
+});
+check(
+  unexplained.isError && unexplained.text.includes("note"),
+  "a draft without the workout note is refused",
+  unexplained.text,
+);
 const created = await call("gym_create_workout", plan);
 const sessionId = String(created.json?.sessionId ?? "");
 check(
   !created.isError && created.json?.created === true,
   "create writes a draft",
   created.text,
+);
+const { rows: noteRows } = await db.query(
+  `select coach_note from gym_session where id = $1`,
+  [sessionId],
+);
+check(
+  noteRows[0]?.coach_note === plan.note && created.json?.note === plan.note,
+  "the workout note is saved and returned",
+  noteRows[0],
 );
 const retry = await call("gym_create_workout", plan);
 check(
@@ -560,6 +600,7 @@ check(
 // ── 4. Isolation ─────────────────────────────────────────────────────────────
 
 const theirs = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [{ exerciseId: other.curl, sets: [{ reps: 5 }] }],
 });
@@ -569,6 +610,7 @@ check(
   theirs.text,
 );
 const theirSession = await call("gym_update_workout", {
+  note: NOTE,
   sessionId: otherSession,
   items: [{ exerciseId: me.curl, sets: [{ reps: 5 }] }],
 });
@@ -591,8 +633,15 @@ check(
   "history has my draft and not theirs",
   history.text.slice(0, 300),
 );
+check(
+  history.text.includes(JSON.stringify(plan.note)) &&
+    history.text.includes('"coachNote"'),
+  "history returns the workout note (coachNote)",
+  history.text.slice(0, 300),
+);
 
 const updated = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [{ exerciseId: me.curl, note: "lighter", sets: [{ reps: 12 }] }],
 });
@@ -602,8 +651,14 @@ check(
   "update replaces the plan",
   updated.text,
 );
+check(
+  updated.json?.note === NOTE,
+  "update replaces the workout note",
+  updated.text,
+);
 
 const noTitle = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   title: null,
   items: [{ exerciseId: me.curl, sets: [{ reps: 12 }] }],
@@ -631,6 +686,7 @@ const myExercise = async (name: string, user = me.id) =>
     | undefined;
 
 const refusedNew = await call("gym_create_workout", {
+  note: NOTE,
   date: tomorrow,
   idempotencyKey: `check-${run}-refused-new`,
   items: [
@@ -655,6 +711,7 @@ type NewEx = {
   added: boolean;
 };
 const withNew = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [
     {
@@ -720,6 +777,7 @@ check(
   newEx,
 );
 const wrongType = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [
     {
@@ -736,6 +794,7 @@ check(
   wrongType.text,
 );
 const createdNew = await call("gym_create_workout", {
+  note: NOTE,
   date: tomorrow,
   idempotencyKey: `check-${run}-new`,
   items: [
@@ -762,6 +821,7 @@ await db.query(
   [bareId, me.id],
 );
 const asIs = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [
     {
@@ -840,21 +900,34 @@ check(
   tooLong.text,
 );
 
-// A flood of unapproved registrations pauses registration.
+// A flood of unapproved registrations pauses new ones (a CIMD address never seen
+// before), but an app already registered still gets to sign-in.
 const flood = Array.from({ length: 200 }, (_, i) => `flood-${run}-${i}`);
 for (const id of flood) await makeClient(id, new Date().toISOString());
-const paused = await post("/api/auth/oauth2/register", {
-  client_name: "flood",
-  redirect_uris: [REDIRECT],
-  token_endpoint_auth_method: "none",
-});
-check(paused.status === 429, "registration pauses during a flood", paused);
+const authorizeAs = (id: string) => {
+  const url = new URL(authorize);
+  url.searchParams.set("client_id", id);
+  return fetch(url, { headers: headers(), redirect: "manual" });
+};
+const paused = await authorizeAs(`https://flood.example/${run}/client.json`);
+check(
+  paused.status === 429,
+  "a new app's authorize is refused during a flood",
+  paused.status,
+);
+const known = await authorizeAs(clientId);
+check(
+  known.status === 302,
+  "a registered app's authorize still works during a flood",
+  known.status,
+);
 await db.query(`delete from oauth_client where client_id = any($1)`, [flood]);
 
 await db.query(`update gym_session set started_at = now() where id = $1`, [
   sessionId,
 ]);
 const started = await call("gym_update_workout", {
+  note: NOTE,
   sessionId,
   items: [{ exerciseId: me.curl, sets: [{ reps: 1 }] }],
 });

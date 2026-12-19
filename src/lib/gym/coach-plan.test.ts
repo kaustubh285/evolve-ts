@@ -83,10 +83,13 @@ describe("checkPlan", () => {
   });
 });
 
+const NOTE = "Slept well and two rest days, so +2.5 kg on curls.";
+
 describe("createWorkoutInput", () => {
   const valid = {
     date: "2026-12-20",
     idempotencyKey: "a1b2c3d4-retry-key",
+    note: NOTE,
     items: [{ exerciseId: CURL, note: "+2.5 kg", sets: [{ reps: 10 }] }],
   };
 
@@ -97,6 +100,9 @@ describe("createWorkoutInput", () => {
   it("rejects unknown fields, bad numbers and empty plans", () => {
     const bad = [
       { ...valid, items: [] },
+      { ...valid, note: undefined }, // the workout's reasoning is required
+      { ...valid, note: "fine" }, // and more than a word or two
+      { ...valid, note: "x".repeat(1501) },
       { ...valid, idempotencyKey: "short" },
       { ...valid, date: "20-12-2026" },
       {
@@ -121,7 +127,11 @@ describe("createWorkoutInput", () => {
 });
 
 describe("new exercises in a plan", () => {
-  const base = { date: "2026-12-20", idempotencyKey: "a1b2c3d4-retry-key" };
+  const base = {
+    date: "2026-12-20",
+    idempotencyKey: "a1b2c3d4-retry-key",
+    note: NOTE,
+  };
   const plank = { name: "Plank", trackingType: "time" } as const;
 
   it("accepts an item with newExercise instead of exerciseId", () => {
@@ -272,6 +282,7 @@ describe("planFingerprint", () => {
       items: [{ sets: [{ reps }], exerciseId: CURL }],
       idempotencyKey: key,
       date: "2026-12-20",
+      note: NOTE,
     });
   it("is the same for the same plan, whatever the key or key order", () => {
     assert.equal(
@@ -281,12 +292,17 @@ describe("planFingerprint", () => {
   });
   it("differs when the plan differs", () => {
     assert.notEqual(planFingerprint(plan(10)), planFingerprint(plan(12)));
+    assert.notEqual(
+      planFingerprint(plan(10)),
+      planFingerprint({ ...plan(10), note: `${NOTE} Changed.` }),
+    );
   });
 });
 
 describe("updateWorkoutInput", () => {
   const base = {
     sessionId: CURL,
+    note: NOTE,
     items: [{ exerciseId: CURL, sets: [{ reps: 5 }] }],
   };
   it("takes null to remove the title, and no title to keep it", () => {
@@ -295,5 +311,9 @@ describe("updateWorkoutInput", () => {
       null,
     );
     assert.equal(updateWorkoutInput.parse(base).title, undefined);
+  });
+  it("needs the workout note again, for the new plan", () => {
+    const { note: _note, ...noNote } = base;
+    assert.equal(updateWorkoutInput.safeParse(noNote).success, false);
   });
 });
