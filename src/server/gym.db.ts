@@ -181,6 +181,23 @@ export async function createExerciseRow(
   return findOrCreateExercise(tx, userId, input.name, []);
 }
 
+/**
+ * Exercises (any user's) with no library details yet and no catalog entry to fill them:
+ * names and tracking types only, for the exercise-details Action. A catalog name isn't
+ * listed: the next library load fills it in anyway.
+ */
+export async function exercisesMissingDetails(limit = 50) {
+  const rows = await db
+    .selectDistinct({
+      name: gymExercise.name,
+      trackingType: gymExercise.trackingType,
+    })
+    .from(gymExercise)
+    .where(and(isNull(gymExercise.source), isNull(gymExercise.deletedAt)))
+    .orderBy(gymExercise.name);
+  return rows.filter((r) => !catalogEntry(r.name)).slice(0, limit);
+}
+
 /** Each exercise's most recent date in a started or finished session. */
 export async function lastUsedDates(userId: string) {
   const rows = await db

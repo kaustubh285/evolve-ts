@@ -227,6 +227,46 @@ for (const [path, method, body] of [
   check(r.status === 404, `${path} is closed`, `expected 404, got ${r.status}`);
 }
 
+// ── 3b. Exercise-details endpoint ────────────────────────────────────────────
+// Only a GitHub OIDC token from the exercise-details workflow on main gets an answer
+// (unit tests in src/lib/github-oidc.test.ts cover the token rules). Here: nothing
+// without one. Needs EXERCISE_DETAILS_REPOSITORY set on the server (404 otherwise).
+const details = `${BASE}/api/gym/missing-details`;
+const b64 = (o: unknown) =>
+  Buffer.from(JSON.stringify(o)).toString("base64url");
+const forged = [
+  b64({ alg: "RS256", kid: "forged", typ: "JWT" }),
+  b64({
+    iss: "https://token.actions.githubusercontent.com",
+    aud: new URL(BASE).origin,
+    repository: "example/evolve-ts",
+    ref: "refs/heads/main",
+    event_name: "schedule",
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 600,
+  }),
+  "c2lnbmF0dXJl",
+].join(".");
+for (const [what, headers] of [
+  ["no token", {}],
+  ["a forged token", { authorization: `Bearer ${forged}` }],
+  ["a session-style cookie", { cookie: "better-auth.session_token=x" }],
+] as const) {
+  const res = await fetch(details, { headers });
+  const body = await res.text();
+  check(
+    res.status === 401 && !body.includes("exercises"),
+    `exercise details with ${what} is 401`,
+    `got ${res.status} ${body.slice(0, 80)}`,
+  );
+}
+const postDetails = await fetch(details, { method: "POST" });
+check(
+  postDetails.status === 405,
+  "exercise details answers GET only",
+  `got ${postDetails.status}`,
+);
+
 // ── 4. Rate limit ────────────────────────────────────────────────────────────
 // 5 sign-in attempts a minute per IP; the 6th is refused. A different IP isn't.
 const wrong = { email: "nobody@example.test", password: "wrong-password" };

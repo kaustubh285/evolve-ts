@@ -75,6 +75,16 @@ const EnvSchema = z
       z.string().min(20).optional(),
     ),
     NTFY_BASE_URL: z.url().default("https://ntfy.sh"),
+    // The exercise-details Action (docs/exercise-details.md): "owner/repo" whose
+    // scheduled workflow may ask which exercises have no details yet. Unset → the
+    // endpoint answers 404.
+    EXERCISE_DETAILS_REPOSITORY: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z
+        .string()
+        .regex(/^[\w.-]+\/[\w.-]+$/, "owner/repo")
+        .optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
