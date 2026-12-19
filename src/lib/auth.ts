@@ -21,7 +21,7 @@ import {
   recentUnapprovedClients,
 } from "#/server/mcp/connections.db";
 
-/** "kaustubh@gmail.com" → "k***h@gmail.com" — enough to spot a mismatch in logs. */
+/** "name@example.com" → "n***e@example.com" — enough to spot a mismatch in logs. */
 function maskEmail(email: string) {
   const [name = "", domain = ""] = email.split("@");
   const shown =
