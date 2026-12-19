@@ -165,7 +165,8 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 - **Idempotency:** `gym_session.idempotency_key`, unique per user. `create_workout` takes a per-user advisory lock so two retries arriving together can't both create. One coach draft per date; a second gets the first's id and is told to update it. `update_workout` replaces the whole plan, so a retry is harmless.
 - **GET and DELETE on `/api/mcp`** fell through to the app's HTML page (200). They now answer 405.
 - Migration 0011 adds only tables (`jwks`, `oauth_*`) and the nullable `gym_session.idempotency_key`. The signing key is made on first use.
-- Checked: lint, typecheck, 92 unit tests (10 new for plan validation, 1 for the allowlist), the auth surface check (88) and the new MCP check (43) against a local production build on a throwaway database.
+- **After review** (same PR): registering deletes apps never approved after a day and pauses at 200 unapproved a day (alert); the consent page leads with the redirect address, since names can be faked; a reused idempotency key with a different plan is refused (`gym_session.idempotency_fingerprint`, migration 0012); `title: null` removes a draft's title; history is capped at 90 days and the newest 60 sessions (`truncated`); health event notes and medication only with `includeHealthNotes`.
+- Checked: lint, typecheck (TypeScript 7 after merging main), 95 unit tests, the auth surface check (88) and the new MCP check (51) against a local production build on a throwaway database.
 
 ## Bugs
 

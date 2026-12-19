@@ -7,10 +7,10 @@ Evolve has an MCP server at `/api/mcp` (T3b). Claude adds it as a custom connect
 | Tool | What it does |
 | --- | --- |
 | `gym_list_exercises` | The exercise library: ids, names, tracking types, last done. |
-| `gym_get_workout_history` | Workouts between two dates (a year at most): every set's target and actual, RPE, skips, coach notes. Drafts included. |
-| `gym_get_recent_context` | Today's date, days since the last workout, three nights of sleep, drafts waiting, and health events from today and yesterday (can be left out per call). |
-| `gym_create_workout` | Writes a **draft** for a date (yesterday to 30 days ahead). Unknown exercises and targets that don't fit the tracking type are refused. The same `idempotencyKey` returns the same session. One coach draft per day. |
-| `gym_update_workout` | Replaces a draft's whole plan. Only drafts that haven't been started. |
+| `gym_get_workout_history` | Workouts between two dates (90 days at most): every set's target and actual, RPE, skips, coach notes. Drafts included. At most the newest 60 sessions, flagged `truncated` when cut. |
+| `gym_get_recent_context` | Today's date, days since the last workout, three nights of sleep, drafts waiting, and health events from today and yesterday (type, severity, times; can be left out per call). Their notes and medication only with `includeHealthNotes`. |
+| `gym_create_workout` | Writes a **draft** for a date (yesterday to 30 days ahead). Unknown exercises and targets that don't fit the tracking type are refused. The same `idempotencyKey` with the same plan returns the same session; with a different plan it's refused. One coach draft per day. |
+| `gym_update_workout` | Replaces a draft's whole plan, and the title (`null` removes it). Only drafts that haven't been started. |
 
 Coach notes show in D-Terra under the exercise name ("Coach: ...").
 
@@ -21,7 +21,8 @@ Coach notes show in D-Terra under the exercise name ("Coach: ...").
 - Tokens last an hour; the refresh token keeps the connector working. **Account and security → Connected apps → Disconnect** stops it at once, even a token that hasn't expired.
 - Tools run as the token's user. Ids from another user's data are refused as unknown.
 - The OAuth endpoints are in the allowlist (`src/lib/auth-routes.ts`) with their reasons; the rest of Better Auth's OAuth admin endpoints answer `404`.
-- Registration is open (dynamic client registration and client ID metadata documents), because how Claude registers isn't documented. A registered app gets nothing without the steps above. Once Claude is connected, check `oauth_client.client_discovery_id`: if Claude used CIMD, dynamic registration can be turned off (`allowDynamicClientRegistration` in `src/lib/auth.ts`).
+- Registration is open (dynamic client registration and client ID metadata documents), because how Claude registers isn't documented. A registered app gets nothing without the steps above. Apps never approved are deleted after a day, and registration pauses (with an ntfy alert) while 200 or more unapproved ones from the last day are waiting.
+- An app's name is whatever it registered with, so a fake one can call itself "Claude". The consent page leads with where the code goes (Claude's own address); that's the part to check. Once Claude is connected, check `oauth_client.client_discovery_id`: if Claude used CIMD, dynamic registration can be turned off (`allowDynamicClientRegistration` in `src/lib/auth.ts`).
 
 `bun run check:mcp` (CI, "Auth surface" job) runs all of this end to end against a production build: discovery, refusals, the OAuth flow with a two-factor code, every tool, isolation between users, and disconnecting.
 
