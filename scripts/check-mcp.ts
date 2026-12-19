@@ -607,6 +607,142 @@ check(
   noTitle.text,
 );
 
+// New exercises: created with the draft, matched when the name is already there.
+const myExercise = async (name: string, user = me.id) =>
+  (
+    await db.query(
+      `select id, name, tracking_type, source from gym_exercise
+       where user_id = $1 and lower(name) = lower($2) and deleted_at is null`,
+      [user, name],
+    )
+  ).rows[0] as
+    | { id: string; name: string; tracking_type: string; source: string | null }
+    | undefined;
+
+const refusedNew = await call("gym_create_workout", {
+  date: tomorrow,
+  idempotencyKey: `check-${run}-refused-new`,
+  items: [
+    {
+      newExercise: { name: "Plank", trackingType: "time" },
+      sets: [{ reps: 10 }],
+    },
+  ],
+});
+check(
+  refusedNew.isError &&
+    refusedNew.text.includes("doesn't fit") &&
+    !(await myExercise("Plank")),
+  "a refused draft leaves no new exercise behind",
+  refusedNew.text,
+);
+
+type NewEx = {
+  name: string;
+  exerciseId: string;
+  trackingType: string;
+  added: boolean;
+};
+const withNew = await call("gym_update_workout", {
+  sessionId,
+  items: [
+    {
+      newExercise: { name: "Plank", trackingType: "time" },
+      sets: [{ durationSec: 30 }],
+    },
+    {
+      newExercise: { name: "Push Up", trackingType: "reps" },
+      sets: [{ reps: 8 }],
+    },
+    {
+      newExercise: { name: "push  up", trackingType: "reps" },
+      sets: [{ reps: 6 }],
+    },
+    {
+      newExercise: {
+        name: " bicep curl (dumbbell) ",
+        trackingType: "weight_reps",
+      },
+      sets: [{ weightKg: 10, reps: 10 }],
+    },
+    {
+      newExercise: { name: "running (treadmill)", trackingType: "time" },
+      sets: [{ distanceM: 1000, durationSec: 360 }],
+    },
+  ],
+});
+const newEx = (withNew.json?.newExercises as NewEx[] | undefined) ?? [];
+const plank = await myExercise("Plank");
+const running = await myExercise("Running (Treadmill)");
+check(
+  !withNew.isError &&
+    (withNew.json?.items as unknown[] | undefined)?.length === 5 &&
+    newEx.length === 4 &&
+    plank?.tracking_type === "time" &&
+    plank?.source === null &&
+    newEx.find((e) => e.name === "Plank")?.added === true &&
+    newEx.find((e) => e.name === "Push Up")?.added === true,
+  "update adds new exercises to my library (the same name twice is one)",
+  withNew.text,
+);
+check(
+  newEx.some(
+    (e) =>
+      e.exerciseId === me.curl &&
+      e.added === false &&
+      e.trackingType === "weight_reps",
+  ),
+  "a name already in my library (any case or spacing) is that exercise",
+  newEx,
+);
+check(
+  running?.name === "Running (Treadmill)" &&
+    running?.tracking_type === "distance_time" &&
+    running?.source === "imported",
+  "a catalog name gets the catalog's spelling, tracking type and details",
+  running,
+);
+check(
+  !(await myExercise("Plank", other.id)) &&
+    !newEx.some((e) => e.exerciseId === other.curl),
+  "new exercises go to my library only, and never match another user's",
+  newEx,
+);
+const wrongType = await call("gym_update_workout", {
+  sessionId,
+  items: [
+    {
+      newExercise: { name: "plank", trackingType: "reps" },
+      sets: [{ reps: 10 }],
+    },
+  ],
+});
+check(
+  wrongType.isError &&
+    wrongType.text.includes("already in the library") &&
+    wrongType.text.includes("as a time exercise"),
+  "a matched name keeps its tracking type, and the error says so",
+  wrongType.text,
+);
+const createdNew = await call("gym_create_workout", {
+  date: tomorrow,
+  idempotencyKey: `check-${run}-new`,
+  items: [
+    {
+      newExercise: { name: "Glute Bridge", trackingType: "reps" },
+      sets: [{ reps: 12 }],
+    },
+  ],
+});
+check(
+  createdNew.json?.created === true &&
+    (createdNew.json?.newExercises as NewEx[] | undefined)?.[0]?.added ===
+      true &&
+    !!(await myExercise("Glute Bridge")),
+  "create adds a new exercise too",
+  createdNew.text,
+);
+
 const context = await call("gym_get_recent_context", {
   includeHealthEvents: false,
 });

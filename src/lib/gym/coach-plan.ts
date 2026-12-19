@@ -3,9 +3,13 @@
 // rules directly. The tools are in src/server/mcp/.
 
 import { z } from "zod";
+import { nameKey } from "#/lib/gym/legacy";
 import { MEASURES, type Measure } from "#/lib/gym/logger";
 import { isoDate } from "#/lib/zod-schemas/common";
-import type { GymTrackingType } from "#/lib/zod-schemas/gym";
+import {
+  GYM_TRACKING_TYPES,
+  type GymTrackingType,
+} from "#/lib/zod-schemas/gym";
 
 /** One set's target. Which fields are allowed depends on the exercise's tracking type. */
 export const coachSetTarget = z
@@ -23,18 +27,49 @@ export const coachSetTarget = z
   .strict();
 export type CoachSetTarget = z.infer<typeof coachSetTarget>;
 
+/** An exercise that isn't in the library yet: created when the draft is saved. */
+export const newExercise = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    trackingType: z.enum(GYM_TRACKING_TYPES),
+  })
+  .strict();
+export type NewExercise = z.infer<typeof newExercise>;
+
 export const coachItem = z
   .object({
-    exerciseId: z.uuid(),
+    /** A library exercise (gym_list_exercises). */
+    exerciseId: z.uuid().optional(),
+    /** Or one that isn't in the library yet. Exactly one of the two. */
+    newExercise: newExercise.optional(),
     /** Why this exercise and these numbers, shown under the exercise in D-Terra. */
     note: z.string().trim().max(500).optional(),
     /** One entry per set, in order. */
     sets: z.array(coachSetTarget).min(1).max(10),
   })
-  .strict();
+  .strict()
+  .refine(
+    (i) => (i.exerciseId === undefined) !== (i.newExercise === undefined),
+    {
+      message: "Give exactly one of exerciseId or newExercise.",
+    },
+  );
 export type CoachItem = z.infer<typeof coachItem>;
+/** A plan item once every exercise has an id (new ones created or matched). */
+export type ResolvedItem = Omit<CoachItem, "exerciseId" | "newExercise"> & {
+  exerciseId: string;
+};
 
-const items = z.array(coachItem).min(1).max(20);
+/** At most this many new exercises in one call, so a bad call can't flood the library. */
+export const MAX_NEW_EXERCISES = 10;
+
+const items = z
+  .array(coachItem)
+  .min(1)
+  .max(20)
+  .refine((list) => newExerciseNames(list).length <= MAX_NEW_EXERCISES, {
+    message: `At most ${MAX_NEW_EXERCISES} new exercises per call.`,
+  });
 const title = z.string().trim().min(1).max(100);
 
 export const createWorkoutInput = z.object({
@@ -79,7 +114,7 @@ export const MAX_DAYS_AHEAD = 30;
  * `exercises` is the user's library: id → tracking type.
  */
 export function checkPlan(
-  plan: CoachItem[],
+  plan: ResolvedItem[],
   exercises: Map<string, GymTrackingType>,
 ): string[] {
   const problems: string[] = [];
@@ -111,6 +146,21 @@ export function checkPlan(
     });
   });
   return problems;
+}
+
+/**
+ * The distinct new exercise names in a plan (case and spacing ignored, like the
+ * library), each with the first tracking type given for it.
+ */
+export function newExerciseNames(plan: CoachItem[]): NewExercise[] {
+  const byKey = new Map<string, NewExercise>();
+  for (const item of plan) {
+    const ex = item.newExercise;
+    if (!ex) continue;
+    const key = nameKey(ex.name);
+    if (!byKey.has(key)) byKey.set(key, ex);
+  }
+  return [...byKey.values()];
 }
 
 /** Whether a draft may be written for `date`, given today's date in the app's zone. */

@@ -61,7 +61,7 @@ export function buildServer(userId: string) {
     {
       title: "D-Terra exercise library",
       description:
-        "Lists the exercises in my D-Terra (gym) library: id, name (equipment included, e.g. 'Bicep Curl (Dumbbell)'), tracking type and the date it was last done. Workouts can only use these ids. Tracking types decide which targets a set takes: weight_reps (weightKg, reps), distance_time (distanceM, durationSec), time (durationSec), reps (reps).",
+        "Lists the exercises in my D-Terra (gym) library: id, name (equipment included, e.g. 'Bicep Curl (Dumbbell)'), tracking type and the date it was last done. Workouts use these ids; a movement that isn't here can be added from gym_create_workout or gym_update_workout (newExercise). Tracking types decide which targets a set takes: weight_reps (weightKg, reps), distance_time (distanceM, durationSec), time (durationSec), reps (reps).",
       annotations: READ,
     },
     () => run(() => listExercises(userId)),
@@ -96,7 +96,7 @@ export function buildServer(userId: string) {
     {
       title: "Write a D-Terra workout draft",
       description:
-        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. Each item is an exercise id from gym_list_exercises, a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Send a new idempotencyKey (for example a UUID) per workout and reuse it only to retry the exact same call, so a retry never makes a second workout. Reusing a key with a different plan is refused and saves nothing. One coach draft per date: if one exists, use gym_update_workout.",
+        "Writes a D-Terra workout for a date as a DRAFT, which I open in D-Terra and log. Each item is an exercise (exerciseId from gym_list_exercises, or newExercise), a short note with the reasoning (shown under the exercise, e.g. '+2.5 kg, hit 12 reps on every set'), and one target per set that fits its tracking type. Send a new idempotencyKey (for example a UUID) per workout and reuse it only to retry the exact same call, so a retry never makes a second workout. Reusing a key with a different plan is refused and saves nothing. One coach draft per date: if one exists, use gym_update_workout. newExercise {name, trackingType} adds a movement that isn't in the library yet (for example a bodyweight exercise), created only if the draft saves. Check gym_list_exercises first and reuse the exact library name when it's there: a different spelling ('Push Up' vs 'Pushup') makes a second exercise. A name already in the library (case and spacing ignored) uses that exercise and its tracking type. Names follow the library's style, equipment in brackets: 'Push Up', 'Goblet Squat (Kettlebell)'. newExercises in the answer says which were added and which matched. At most 10 new exercises per call.",
       inputSchema: createWorkoutInput,
       annotations: WRITE,
     },
@@ -108,7 +108,7 @@ export function buildServer(userId: string) {
     {
       title: "Change a D-Terra workout draft",
       description:
-        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
+        "Replaces the whole plan of a D-Terra draft (for example to swap an exercise whose machine is always busy): send every item, not just the change. Items take exerciseId or newExercise, as in gym_create_workout. Optionally a new title, or null to remove it. Only drafts I haven't started can be changed.",
       inputSchema: updateWorkoutInput,
       annotations: WRITE,
     },

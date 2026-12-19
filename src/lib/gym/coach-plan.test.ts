@@ -6,6 +6,7 @@ import {
   checkPlan,
   checkRange,
   createWorkoutInput,
+  newExerciseNames,
   planFingerprint,
   updateWorkoutInput,
 } from "./coach-plan";
@@ -116,6 +117,83 @@ describe("createWorkoutInput", () => {
         false,
         JSON.stringify(input),
       );
+  });
+});
+
+describe("new exercises in a plan", () => {
+  const base = { date: "2026-12-20", idempotencyKey: "a1b2c3d4-retry-key" };
+  const plank = { name: "Plank", trackingType: "time" } as const;
+
+  it("accepts an item with newExercise instead of exerciseId", () => {
+    const parsed = createWorkoutInput.safeParse({
+      ...base,
+      items: [
+        { newExercise: plank, sets: [{ durationSec: 30 }] },
+        { exerciseId: CURL, sets: [{ reps: 10 }] },
+      ],
+    });
+    assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
+  });
+
+  it("needs exactly one of exerciseId and newExercise", () => {
+    for (const item of [
+      { sets: [{ reps: 10 }] },
+      { exerciseId: CURL, newExercise: plank, sets: [{ reps: 10 }] },
+      { newExercise: { name: " ", trackingType: "reps" }, sets: [{ reps: 1 }] },
+      {
+        newExercise: { name: "Plank", trackingType: "cardio" },
+        sets: [{ reps: 1 }],
+      },
+      { newExercise: { ...plank, extra: 1 }, sets: [{ reps: 1 }] },
+    ])
+      assert.equal(
+        createWorkoutInput.safeParse({ ...base, items: [item] }).success,
+        false,
+        JSON.stringify(item),
+      );
+  });
+
+  it("allows at most 10 different new exercises per call", () => {
+    const item = (name: string) => ({
+      newExercise: { name, trackingType: "reps" },
+      sets: [{ reps: 10 }],
+    });
+    const names = (n: number) =>
+      Array.from({ length: n }, (_, i) => `Move ${i}`);
+    assert.ok(
+      createWorkoutInput.safeParse({ ...base, items: names(10).map(item) })
+        .success,
+    );
+    assert.equal(
+      createWorkoutInput.safeParse({ ...base, items: names(11).map(item) })
+        .success,
+      false,
+    );
+    // The same name twice (any case or spacing) is one new exercise.
+    assert.ok(
+      createWorkoutInput.safeParse({
+        ...base,
+        items: [...names(10), "move  0", "MOVE 1"].map(item),
+      }).success,
+    );
+  });
+
+  it("lists each new name once, ignoring case and spacing", () => {
+    assert.deepEqual(
+      newExerciseNames([
+        { newExercise: plank, sets: [{ durationSec: 30 }] },
+        {
+          newExercise: { name: "plank ", trackingType: "reps" },
+          sets: [{ reps: 1 }],
+        },
+        { exerciseId: CURL, sets: [{ reps: 10 }] },
+        {
+          newExercise: { name: "Push Up", trackingType: "reps" },
+          sets: [{ reps: 8 }],
+        },
+      ]),
+      [plank, { name: "Push Up", trackingType: "reps" }],
+    );
   });
 });
 

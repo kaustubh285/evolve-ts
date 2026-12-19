@@ -172,6 +172,13 @@ Status: in review. Setup, security model and testing steps: [docs/mcp.md](../mcp
 
 Found while using the apps. Each is fixed in a small PR between phases.
 
+### The coach couldn't plan an exercise that wasn't in the library (evolve, 19 Dec 2026)
+
+- What happened: asked for a bodyweight home workout (squats, pushups, plank), Claude refused to write the draft. The coach tools only took library ids, and the library had no bodyweight exercises, so the plan stayed in the chat and never reached D-Terra.
+- Fix (branch `fix/coach-new-exercises`): a plan item takes `exerciseId` or `newExercise: {name, trackingType}`. New exercises go through the logger's "New exercise" path (`createExerciseRow`): a name already in the library (any case or spacing) is that exercise, and a catalog name gets the catalog's details. They're created in the draft's transaction, so a refused draft adds nothing. At most 10 new per call. The answer's `newExercises` says which were added and which matched.
+- Not solved: a different spelling ("Push Up" vs "Pushup") makes a second exercise. The tool description tells Claude to reuse library names. New exercises have no instructions or images until they're in `exercise-mapping.ts` (T5 fills in details).
+- Checked: 99 unit tests (4 new), the auth surface check (88), and the MCP check (58, 7 new: a refused draft leaves nothing, adding, matching by name, the catalog path, isolation, a matched name's tracking type, create).
+
 ### Spotlight saved a pasted Strong workout as a note (evolve, 18 Dec 2026)
 
 - What happened: at the gym, with bad signal and no session on the new URL, the workout went into Strong. Pasting Strong's text into Spotlight afterwards saved it as a note on that day's check-in. Spotlight never understood workouts; the Strong import only lived in D-Terra's history.
