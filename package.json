@@ -63,7 +63,7 @@
 		"@biomejs/biome": "2.6.11",
 		"@tanstack/devtools-vite": "0.8.7",
 		"@tanstack/router-cli": "^1.168.2",
-		"@types/node": "^22.10.2",
+		"@types/node": "^22.20.8",
 		"@types/pg": "^8.15.6",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.2.0",
