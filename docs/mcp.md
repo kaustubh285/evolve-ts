@@ -9,8 +9,8 @@ Evolve has an MCP server at `/api/mcp` (T3b). Claude adds it as a custom connect
 | `gym_list_exercises` | The exercise library: ids, names, tracking types, last done. |
 | `gym_get_workout_history` | Workouts between two dates (90 days at most): every set's target and actual, RPE, skips, coach notes. Drafts included. At most the newest 60 sessions, flagged `truncated` when cut. |
 | `gym_get_recent_context` | Today's date, days since the last workout, three nights of sleep, drafts waiting, and health events from today and yesterday (type, severity, times; can be left out per call). Their notes and medication only with `includeHealthNotes`. |
-| `gym_create_workout` | Writes a **draft** for a date (yesterday to 30 days ahead). Unknown exercises and targets that don't fit the tracking type are refused. The same `idempotencyKey` with the same plan returns the same session; with a different plan it's refused. One coach draft per day. |
-| `gym_update_workout` | Replaces a draft's whole plan, and the title (`null` removes it). Only drafts that haven't been started. |
+| `gym_create_workout` | Writes a **draft** for a date (yesterday to 30 days ahead). Each exercise is a library id, or `newExercise` (name and tracking type) for one that isn't in the library yet: it's added when the draft saves, or matched to the library exercise with that name. Unknown ids and targets that don't fit the tracking type are refused. The same `idempotencyKey` with the same plan returns the same session; with a different plan it's refused. One coach draft per day. |
+| `gym_update_workout` | Replaces a draft's whole plan (new exercises work the same way), and the title (`null` removes it). Only drafts that haven't been started. |
 
 Coach notes show in D-Terra under the exercise name ("Coach: ...").
 
